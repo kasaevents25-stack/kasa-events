@@ -1202,20 +1202,18 @@ body.cc-open .a11y-toggle,body.cc-open .a11y-panel,body.cc-open .a11y-reset-floa
 
 /* floating player */
 .pv-modal{position:fixed;inset:0;z-index:700;display:flex;align-items:center;justify-content:center;
-  padding:calc(64px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));
+  padding:calc(24px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px));
   opacity:0;visibility:hidden;transition:opacity .32s ease,visibility .32s ease}
 .pv-modal.open{opacity:1;visibility:visible}
 .pv-modal[hidden]{display:none !important}
 .pv-backdrop{position:absolute;inset:0;background:rgba(5,5,5,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .pv-dialog{position:relative;z-index:1;display:flex;flex-direction:column;align-items:stretch;
-  width:min(calc(100vw - 32px),calc((100vh - 120px) * 9 / 16),420px);
-  width:min(calc(100vw - 32px),calc((100dvh - 120px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) * 9 / 16),420px);
+  width:var(--pv-w,234px);
   transform:translateY(14px) scale(.97);transition:transform .38s cubic-bezier(.22,1,.36,1)}
 .pv-modal.open .pv-dialog{transform:none}
-.pv-top{position:absolute;bottom:100%;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;direction:rtl}
-.pv-title{font-size:.86rem;font-weight:700;color:var(--champagne);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pv-title span{color:var(--gold)}
-.pv-close{flex-shrink:0;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;
+.pv-top{position:absolute;top:-14px;left:-14px;z-index:3}
+.pv-title{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.pv-close{flex-shrink:0;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;
   color:var(--champagne);border:1px solid rgba(255,255,255,.16);
   background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),rgba(14,14,14,.6);
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
@@ -1224,9 +1222,15 @@ body.cc-open .a11y-toggle,body.cc-open .a11y-panel,body.cc-open .a11y-reset-floa
 .pv-close:hover{border-color:rgba(201,168,76,.5)}
 .pv-close:active{transform:scale(.93)}
 .pv-close:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-.pv-close svg{width:16px;height:16px}
-.pv-frame{position:relative;width:100%;aspect-ratio:9/16;border-radius:20px;overflow:hidden;background:#000;
-  border:1px solid var(--gold-border);box-shadow:0 0 0 1px rgba(201,168,76,.12),0 0 40px rgba(201,168,76,.10),0 24px 60px rgba(0,0,0,.6)}
+.pv-close svg{width:14px;height:14px}
+.pv-frame{position:relative;width:100%;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:#000;cursor:pointer;
+  border:1px solid rgba(232,201,106,.6);box-shadow:0 0 0 1px rgba(232,201,106,.4),0 0 18px rgba(201,168,76,.35),0 0 44px rgba(201,168,76,.22)}
+/* tap-to-pause: a small gold play sign appears only while paused */
+.pv-paused{position:absolute;top:50%;left:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  background:rgba(10,10,10,.5);border:1px solid rgba(232,201,106,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transform:scale(.85);transition:opacity .25s ease,transform .25s ease}
+.pv-paused svg{width:16px;height:18px;fill:var(--gold-light);margin-left:3px}
+.pv-frame.paused .pv-paused{opacity:1;transform:scale(1)}
+@media (max-width:600px){.pv-frame{border-radius:16px}}
 .pv-frame video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:block}
 .pv-spinner{position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
   border:2px solid rgba(201,168,76,.18);border-top-color:var(--gold);animation:pvSpin .9s linear infinite;pointer-events:none;opacity:0;transition:opacity .25s ease}
@@ -1235,8 +1239,8 @@ body.cc-open .a11y-toggle,body.cc-open .a11y-panel,body.cc-open .a11y-reset-floa
 .pv-empty{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;direction:rtl}
 .pv-frame.empty .pv-empty{display:flex}
 .pv-frame.empty video{display:none}
-.pv-empty svg{width:34px;height:28px;fill:var(--gold);opacity:.9}
-.pv-empty p{font-size:.92rem;color:var(--champagne);line-height:1.6;margin:0}
+.pv-empty svg{width:26px;height:22px;fill:var(--gold);opacity:.9}
+.pv-empty p{font-size:.8rem;color:var(--champagne);line-height:1.6;margin:0}
 html.a11y-contrast .pkg-video-btn{background:#000 !important;border:1px solid #ffd84d !important;color:#fff !important}
 html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fill:#ffd84d !important}
 </style>
@@ -4236,8 +4240,9 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
       </button>
     </div>
     <div class="pv-frame" id="pv-frame">
-      <video id="pv-video" playsinline controls preload="none" controlsList="nodownload" disablepictureinpicture></video>
+      <video id="pv-video" playsinline webkit-playsinline loop preload="none" disablepictureinpicture></video>
       <div class="pv-spinner" aria-hidden="true"></div>
+      <div class="pv-paused" aria-hidden="true"><svg viewBox="0 0 10 11"><path d="M1.6.4C1 0 0 .4 0 1.2v8.6c0 .8 1 1.2 1.6.8l7.6-4.3c.6-.4.6-1.2 0-1.6z"/></svg></div>
       <div class="pv-empty">
         <svg viewBox="0 0 17 14" aria-hidden="true"><rect x="0" y="5" width="2.2" height="9" rx="1.1"/><rect x="3.7" y="2" width="2.2" height="12" rx="1.1"/><rect x="7.4" y="0" width="2.2" height="14" rx="1.1"/><rect x="11.1" y="3" width="2.2" height="11" rx="1.1"/><rect x="14.8" y="6" width="2.2" height="8" rx="1.1"/></svg>
         <p>הסרטון של החבילה יעלה בקרוב</p>
@@ -4302,6 +4307,8 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
       frame.classList.add('empty');
     }
 
+    sizeLikeGallery();
+    frame.classList.remove('paused');
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
     requestAnimationFrame(function(){ modal.classList.add('open'); });
@@ -4312,7 +4319,7 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
   function close(){
     if(modal.hidden) return;
     stopVideo();
-    frame.classList.remove('loading');
+    frame.classList.remove('loading','paused');
     modal.classList.remove('open');
     document.body.style.overflow = '';
     // return the visitor exactly where they were
@@ -4321,6 +4328,23 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
     closeTimer = setTimeout(function(){ modal.hidden = true; }, 330);
   }
 
+  /* same size as the gallery card on this screen (read from the live gallery) */
+  function sizeLikeGallery(){
+    var gi = document.querySelector('.gallery-slide.is-active .gallery-item') || document.querySelector('.gallery-item');
+    var w = gi ? gi.offsetWidth : 0;
+    var dlg = modal.querySelector('.pv-dialog');
+    if(w > 100) dlg.style.setProperty('--pv-w', w + 'px');
+    else dlg.style.setProperty('--pv-w', window.innerWidth <= 600 ? 'calc((100vw - 40px) / 2 - 16px)' : '234px');
+  }
+
+  /* no control bar: tap the video to pause / resume (or to turn sound on if the browser started it muted) */
+  frame.addEventListener('click', function(){
+    if(frame.classList.contains('empty') || !video.getAttribute('src')) return;
+    if(video.muted && !video.paused){ video.muted = false; return; }
+    if(video.paused){ video.play().catch(function(){}); } else { video.pause(); }
+  });
+  video.addEventListener('pause', function(){ if(!modal.hidden && video.getAttribute('src')) frame.classList.add('paused'); });
+  video.addEventListener('play', function(){ frame.classList.remove('paused'); });
   video.addEventListener('playing', function(){ frame.classList.remove('loading'); });
   video.addEventListener('loadeddata', function(){ frame.classList.remove('loading'); });
   video.addEventListener('error', function(){
