@@ -1169,6 +1169,76 @@ body.cc-open .a11y-toggle,body.cc-open .a11y-panel,body.cc-open .a11y-reset-floa
   .cc-modal-actions{margin-top:14px;gap:9px}
   .cc-modal-actions .cc-btn{padding:11px 14px;font-size:.83rem}
 }
+
+/* ===== PACKAGE VIDEO — "לחצו לצפייה" liquid-glass pill + floating player ===== */
+.pkg-video-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;
+  width:52%;min-width:156px;max-width:210px;height:34px;margin:18px auto 14px;padding:0 14px;
+  font-family:inherit;font-size:.84rem;font-weight:600;letter-spacing:.01em;line-height:1;color:var(--champagne);
+  border-radius:999px;border:1px solid rgba(255,255,255,.14);cursor:pointer;
+  background:linear-gradient(180deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.03) 48%,rgba(0,0,0,.18) 100%),rgba(14,14,14,.55);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.35),0 4px 14px rgba(0,0,0,.32);
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .22s cubic-bezier(.34,1.4,.64,1),border-color .3s ease,box-shadow .3s ease}
+/* larger invisible hit area for fingers (44px) without changing the visual size */
+.pkg-video-btn::before{content:'';position:absolute;left:-4px;right:-4px;top:-5px;bottom:-5px;border-radius:999px}
+.pkg-video-btn:hover{border-color:rgba(201,168,76,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.38)}
+.pkg-video-btn:active{transform:scale(.95)}
+.pkg-video-btn:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.pkg-video-btn .pvb-play{width:10px;height:11px;flex-shrink:0;fill:var(--gold)}
+.pkg-video-btn .pvb-label{white-space:nowrap}
+.pkg-video-btn .pvb-wave{width:17px;height:14px;flex-shrink:0;fill:var(--gold)}
+.pvb-wave rect{transform-box:fill-box;transform-origin:50% 100%;animation:pvbWave 1s ease-in-out infinite alternate}
+.pvb-wave rect:nth-child(1){animation-duration:.92s;animation-delay:-.30s}
+.pvb-wave rect:nth-child(2){animation-duration:1.14s;animation-delay:-.75s}
+.pvb-wave rect:nth-child(3){animation-duration:.84s;animation-delay:-.12s}
+.pvb-wave rect:nth-child(4){animation-duration:1.06s;animation-delay:-.58s}
+.pvb-wave rect:nth-child(5){animation-duration:.98s;animation-delay:-.40s}
+@keyframes pvbWave{0%{transform:scaleY(.32)}55%{transform:scaleY(.9)}100%{transform:scaleY(.55)}}
+@media (prefers-reduced-motion:reduce){.pvb-wave rect{animation:none}}
+@media (max-width:600px){
+  .pkg-video-btn{width:54%;min-width:0;max-width:170px;gap:7px;padding:0 11px;margin:13px auto 0;height:33px;font-size:.8125rem}
+}
+
+/* floating player */
+.pv-modal{position:fixed;inset:0;z-index:700;display:flex;align-items:center;justify-content:center;
+  padding:calc(64px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));
+  opacity:0;visibility:hidden;transition:opacity .32s ease,visibility .32s ease}
+.pv-modal.open{opacity:1;visibility:visible}
+.pv-modal[hidden]{display:none !important}
+.pv-backdrop{position:absolute;inset:0;background:rgba(5,5,5,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.pv-dialog{position:relative;z-index:1;display:flex;flex-direction:column;align-items:stretch;
+  width:min(calc(100vw - 32px),calc((100vh - 120px) * 9 / 16),420px);
+  width:min(calc(100vw - 32px),calc((100dvh - 120px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) * 9 / 16),420px);
+  transform:translateY(14px) scale(.97);transition:transform .38s cubic-bezier(.22,1,.36,1)}
+.pv-modal.open .pv-dialog{transform:none}
+.pv-top{position:absolute;bottom:100%;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;direction:rtl}
+.pv-title{font-size:.86rem;font-weight:700;color:var(--champagne);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-title span{color:var(--gold)}
+.pv-close{flex-shrink:0;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;
+  color:var(--champagne);border:1px solid rgba(255,255,255,.16);
+  background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),rgba(14,14,14,.6);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 14px rgba(0,0,0,.35);
+  transition:transform .2s ease,border-color .25s ease}
+.pv-close:hover{border-color:rgba(201,168,76,.5)}
+.pv-close:active{transform:scale(.93)}
+.pv-close:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.pv-close svg{width:16px;height:16px}
+.pv-frame{position:relative;width:100%;aspect-ratio:9/16;border-radius:20px;overflow:hidden;background:#000;
+  border:1px solid var(--gold-border);box-shadow:0 0 0 1px rgba(201,168,76,.12),0 0 40px rgba(201,168,76,.10),0 24px 60px rgba(0,0,0,.6)}
+.pv-frame video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.pv-spinner{position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
+  border:2px solid rgba(201,168,76,.18);border-top-color:var(--gold);animation:pvSpin .9s linear infinite;pointer-events:none;opacity:0;transition:opacity .25s ease}
+.pv-frame.loading .pv-spinner{opacity:1}
+@keyframes pvSpin{to{transform:rotate(360deg)}}
+.pv-empty{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;direction:rtl}
+.pv-frame.empty .pv-empty{display:flex}
+.pv-frame.empty video{display:none}
+.pv-empty svg{width:34px;height:28px;fill:var(--gold);opacity:.9}
+.pv-empty p{font-size:.92rem;color:var(--champagne);line-height:1.6;margin:0}
+html.a11y-contrast .pkg-video-btn{background:#000 !important;border:1px solid #ffd84d !important;color:#fff !important}
+html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fill:#ffd84d !important}
 </style>
 <!-- ============================================================
      Google Analytics 4 — CONSENT-GATED.
@@ -1567,6 +1637,11 @@ body.cc-open .a11y-toggle,body.cc-open .a11y-panel,body.cc-open .a11y-reset-floa
           <li>צוות תפעול מקצועי לאורך כל האירוע</li>
           <li>קבלת כל סרטוני האורחים לאחר האירוע</li>
         </ul>
+        <button type="button" class="pkg-video-btn" data-video-package="Classic 360" aria-haspopup="dialog" aria-label="צפייה בסרטון המחשה של חבילת Classic 360">
+          <svg class="pvb-play" viewBox="0 0 10 11" aria-hidden="true"><path d="M1.6.4C1 0 0 .4 0 1.2v8.6c0 .8 1 1.2 1.6.8l7.6-4.3c.6-.4.6-1.2 0-1.6z"/></svg>
+          <span class="pvb-label">לחצו לצפייה</span>
+          <svg class="pvb-wave" viewBox="0 0 17 14" aria-hidden="true"><rect x="0" y="5" width="2.2" height="9" rx="1.1"/><rect x="3.7" y="2" width="2.2" height="12" rx="1.1"/><rect x="7.4" y="0" width="2.2" height="14" rx="1.1"/><rect x="11.1" y="3" width="2.2" height="11" rx="1.1"/><rect x="14.8" y="6" width="2.2" height="8" rx="1.1"/></svg>
+        </button>
         <a href="#contact" class="price-btn price-btn-outline" data-package="Classic 360">לקבלת הצעת מחיר</a>
       </div>
 
@@ -1593,6 +1668,11 @@ body.cc-open .a11y-toggle,body.cc-open .a11y-panel,body.cc-open .a11y-reset-floa
           <li>צוות תפעול מקצועי לאורך כל האירוע</li>
           <li>קבלת כל סרטוני האורחים לאחר האירוע</li>
         </ul>
+        <button type="button" class="pkg-video-btn" data-video-package="VIP 360" aria-haspopup="dialog" aria-label="צפייה בסרטון המחשה של חבילת VIP 360">
+          <svg class="pvb-play" viewBox="0 0 10 11" aria-hidden="true"><path d="M1.6.4C1 0 0 .4 0 1.2v8.6c0 .8 1 1.2 1.6.8l7.6-4.3c.6-.4.6-1.2 0-1.6z"/></svg>
+          <span class="pvb-label">לחצו לצפייה</span>
+          <svg class="pvb-wave" viewBox="0 0 17 14" aria-hidden="true"><rect x="0" y="5" width="2.2" height="9" rx="1.1"/><rect x="3.7" y="2" width="2.2" height="12" rx="1.1"/><rect x="7.4" y="0" width="2.2" height="14" rx="1.1"/><rect x="11.1" y="3" width="2.2" height="11" rx="1.1"/><rect x="14.8" y="6" width="2.2" height="8" rx="1.1"/></svg>
+        </button>
         <a href="#contact" class="price-btn price-btn-primary" data-package="VIP 360">לקבלת הצעת מחיר</a>
       </div>
 
@@ -4142,6 +4222,130 @@ body.cc-open .a11y-toggle,body.cc-open .a11y-panel,body.cc-open .a11y-reset-floa
     applyConsent({ analytics:false, marketing:false }); // new visitor — nothing non-essential yet
     showBanner();
   }
+})();
+</script>
+
+<!-- ===== PACKAGE VIDEO PLAYER (opens from "לחצו לצפייה" on each package) ===== -->
+<div class="pv-modal" id="pv-modal" role="dialog" aria-modal="true" aria-labelledby="pv-title" hidden>
+  <div class="pv-backdrop" data-pv-close></div>
+  <div class="pv-dialog">
+    <div class="pv-top">
+      <div class="pv-title" id="pv-title">סרטון המחשה · <span id="pv-title-pkg"></span></div>
+      <button type="button" class="pv-close" data-pv-close aria-label="סגירת הסרטון">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="pv-frame" id="pv-frame">
+      <video id="pv-video" playsinline controls preload="none" controlsList="nodownload" disablepictureinpicture></video>
+      <div class="pv-spinner" aria-hidden="true"></div>
+      <div class="pv-empty">
+        <svg viewBox="0 0 17 14" aria-hidden="true"><rect x="0" y="5" width="2.2" height="9" rx="1.1"/><rect x="3.7" y="2" width="2.2" height="12" rx="1.1"/><rect x="7.4" y="0" width="2.2" height="14" rx="1.1"/><rect x="11.1" y="3" width="2.2" height="11" rx="1.1"/><rect x="14.8" y="6" width="2.2" height="8" rx="1.1"/></svg>
+        <p>הסרטון של החבילה יעלה בקרוב</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PACKAGE VIDEO PLAYER ===== -->
+<script>
+(function(){
+  /* =========================================================
+     PACKAGE VIDEOS — set each package's video here.
+     The key must match the package's data-package name.
+     src:    video URL (e.g. '/videos/package-classic-360.mp4' or a Cloudinary .mp4 URL)
+     poster: optional first-frame image shown while the video loads
+     Leave src empty ('') and the player shows a "coming soon" note.
+     ========================================================= */
+  var PACKAGE_VIDEOS = {
+    'Classic 360': { src: '', poster: '' },
+    'VIP 360':     { src: '', poster: '' }
+  };
+
+  var modal = document.getElementById('pv-modal');
+  var frame = document.getElementById('pv-frame');
+  var video = document.getElementById('pv-video');
+  var titlePkg = document.getElementById('pv-title-pkg');
+  if(!modal || !frame || !video) return;
+
+  var lastTrigger = null, savedScrollY = 0, closeTimer = null;
+
+  function stopVideo(){
+    try { video.pause(); } catch(e){}
+    video.removeAttribute('src');
+    video.removeAttribute('poster');
+    try { video.load(); } catch(e){}          // releases the network stream
+  }
+
+  function open(pkg, trigger){
+    var cfg = PACKAGE_VIDEOS[pkg] || {};
+    clearTimeout(closeTimer);
+    lastTrigger = trigger || null;
+    savedScrollY = window.scrollY || window.pageYOffset || 0;
+    titlePkg.textContent = pkg;
+    modal.setAttribute('aria-label', 'סרטון המחשה של חבילת ' + pkg);
+
+    frame.classList.remove('empty', 'loading');
+    if(cfg.src){
+      frame.classList.add('loading');
+      if(cfg.poster) video.setAttribute('poster', cfg.poster); else video.removeAttribute('poster');
+      video.src = cfg.src;                       // loaded only now, on demand
+      video.muted = false;
+      var p = video.play();                      // inside the click gesture -> plays with sound
+      if(p && p.catch){
+        p.catch(function(){                      // browser refused sound: start muted, user can unmute
+          video.muted = true;
+          video.play().catch(function(){});
+        });
+      }
+    } else {
+      stopVideo();
+      frame.classList.add('empty');
+    }
+
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    requestAnimationFrame(function(){ modal.classList.add('open'); });
+    var closeBtn = modal.querySelector('.pv-close');
+    if(closeBtn) setTimeout(function(){ closeBtn.focus({ preventScroll:true }); }, 60);
+  }
+
+  function close(){
+    if(modal.hidden) return;
+    stopVideo();
+    frame.classList.remove('loading');
+    modal.classList.remove('open');
+    document.body.style.overflow = '';
+    // return the visitor exactly where they were
+    if(Math.abs((window.scrollY || 0) - savedScrollY) > 1) window.scrollTo(0, savedScrollY);
+    if(lastTrigger) { try { lastTrigger.focus({ preventScroll:true }); } catch(e){} }
+    closeTimer = setTimeout(function(){ modal.hidden = true; }, 330);
+  }
+
+  video.addEventListener('playing', function(){ frame.classList.remove('loading'); });
+  video.addEventListener('loadeddata', function(){ frame.classList.remove('loading'); });
+  video.addEventListener('error', function(){
+    if(!video.getAttribute('src')) return;
+    frame.classList.remove('loading'); frame.classList.add('empty');
+  });
+
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest('.pkg-video-btn');
+    if(btn){ e.preventDefault(); open(btn.getAttribute('data-video-package'), btn); return; }
+    if(e.target.closest('[data-pv-close]') && !modal.hidden) close();
+  });
+  document.addEventListener('keydown', function(e){
+    if(modal.hidden) return;
+    if(e.key === 'Escape'){ close(); return; }
+    if(e.key === 'Tab'){                         // keep focus inside the player
+      var f = [].slice.call(modal.querySelectorAll('button, video[controls]')).filter(function(el){ return el.offsetParent !== null; });
+      if(!f.length) return;
+      var first = f[0], last = f[f.length-1];
+      if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+      else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+    }
+  });
+
+  window.openPackageVideo = open;   // optional hook
 })();
 </script>
 
