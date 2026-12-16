@@ -1174,20 +1174,20 @@ body.cc-open .a11y-toggle,body.cc-open .a11y-panel,body.cc-open .a11y-reset-floa
 .pkg-video-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;
   width:52%;min-width:156px;max-width:210px;height:34px;margin:18px auto 14px;padding:0 14px;
   font-family:inherit;font-size:.84rem;font-weight:600;letter-spacing:.01em;line-height:1;color:var(--champagne);
-  border-radius:999px;border:1px solid rgba(255,255,255,.14);cursor:pointer;
+  border-radius:999px;border:1px solid rgba(232,201,106,.30);cursor:pointer;
   background:linear-gradient(180deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.03) 48%,rgba(0,0,0,.18) 100%),rgba(14,14,14,.55);
   -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.35),0 4px 14px rgba(0,0,0,.32);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.24),inset 0 -1px 0 rgba(0,0,0,.35),0 0 14px rgba(201,168,76,.26),0 0 3px rgba(232,201,106,.22),0 4px 14px rgba(0,0,0,.32);
   -webkit-tap-highlight-color:transparent;
   transition:transform .22s cubic-bezier(.34,1.4,.64,1),border-color .3s ease,box-shadow .3s ease}
 /* larger invisible hit area for fingers (44px) without changing the visual size */
 .pkg-video-btn::before{content:'';position:absolute;left:-4px;right:-4px;top:-5px;bottom:-5px;border-radius:999px}
-.pkg-video-btn:hover{border-color:rgba(201,168,76,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.38)}
+.pkg-video-btn:hover{border-color:rgba(232,201,106,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.35),0 0 20px rgba(201,168,76,.36),0 0 4px rgba(232,201,106,.3),0 6px 18px rgba(0,0,0,.38)}
 .pkg-video-btn:active{transform:scale(.95)}
 .pkg-video-btn:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-.pkg-video-btn .pvb-play{width:10px;height:11px;flex-shrink:0;fill:var(--gold)}
+.pkg-video-btn .pvb-play{width:10px;height:11px;flex-shrink:0;fill:var(--gold-light);filter:drop-shadow(0 0 3px rgba(232,201,106,.55))}
 .pkg-video-btn .pvb-label{white-space:nowrap}
-.pkg-video-btn .pvb-wave{width:17px;height:14px;flex-shrink:0;fill:var(--gold)}
+.pkg-video-btn .pvb-wave{width:17px;height:14px;flex-shrink:0;fill:var(--gold-light);filter:drop-shadow(0 0 3px rgba(232,201,106,.5))}
 .pvb-wave rect{transform-box:fill-box;transform-origin:50% 100%;animation:pvbWave 1s ease-in-out infinite alternate}
 .pvb-wave rect:nth-child(1){animation-duration:.92s;animation-delay:-.30s}
 .pvb-wave rect:nth-child(2){animation-duration:1.14s;animation-delay:-.75s}
