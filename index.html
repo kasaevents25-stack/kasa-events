@@ -1211,7 +1211,6 @@ body.cc-open .a11y-toggle,body.cc-open .a11y-panel,body.cc-open .a11y-reset-floa
   width:var(--pv-w,234px);
   transform:translateY(14px) scale(.97);transition:transform .38s cubic-bezier(.22,1,.36,1)}
 .pv-modal.open .pv-dialog{transform:none}
-.pv-top{position:absolute;top:-14px;left:-14px;z-index:3}
 .pv-title{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .pv-close{flex-shrink:0;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;
   color:var(--champagne);border:1px solid rgba(255,255,255,.16);
@@ -1241,6 +1240,80 @@ body.cc-open .a11y-toggle,body.cc-open .a11y-panel,body.cc-open .a11y-reset-floa
 .pv-frame.empty video{display:none}
 .pv-empty svg{width:26px;height:22px;fill:var(--gold);opacity:.9}
 .pv-empty p{font-size:.8rem;color:var(--champagne);line-height:1.6;margin:0}
+/* ===== PACKAGE VIDEO PLAYER — title, gold confetti, per-package entrance ===== */
+/* layering: backdrop < confetti canvas < dialog (title + video + close) */
+.pv-modal{opacity:1;visibility:visible;transition:none}
+.pv-backdrop{z-index:0}
+.pv-confetti{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;display:block}
+/* auto 'lite' mode — only if this device can't keep the animation smooth */
+.pv-backdrop{transition:background-color .45s ease}
+.pv-modal.pv-lite .pv-backdrop{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(5,5,5,.95)}
+.pv-dialog{z-index:2;transform:none;transition:none;align-items:center}
+.pv-heading{width:100%;margin:0 0 16px;text-align:center;white-space:nowrap;position:relative;
+  font-size:calc(var(--pv-w,234px) * .12);font-weight:800;line-height:1.1;letter-spacing:.015em}
+.pvh-name{color:var(--champagne)}
+.pvh-num{color:#D9B65C;background:linear-gradient(180deg,#F8E7AE 0%,#E8C96A 28%,#C9A84C 55%,#8F6F27 80%,#D4B061 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+/* gold shimmer layer (VIP) — same text, only a moving light band is painted */
+.pv-heading::after{content:attr(data-label);position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(105deg,transparent 38%,rgba(255,248,225,.95) 50%,transparent 62%) -60% 0/260% 100% no-repeat;
+  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;display:none}
+.pv-stage{position:relative;width:100%}
+.pv-stage .pv-close{position:absolute;top:-14px;left:-14px;z-index:5}
+.pv-aura,.pv-glow,.pv-trace{display:none;pointer-events:none}
+.pv-aura{position:absolute;left:-34%;right:-34%;top:-16%;bottom:-16%;z-index:-1;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(201,168,76,.30),rgba(201,168,76,.12) 55%,rgba(201,168,76,0) 100%)}
+.pv-glow{position:absolute;inset:0;z-index:0;border-radius:18px;opacity:.7;
+  box-shadow:0 0 22px 3px rgba(201,168,76,.42),0 0 54px rgba(201,168,76,.20)}
+.pv-stage .pv-frame{z-index:1}
+.pv-trace{position:absolute;inset:0;z-index:3;width:100%;height:100%;overflow:visible;opacity:0}
+.pv-trace rect{fill:none;stroke-linecap:round}
+.pvt-draw{stroke:rgba(232,201,106,.9);stroke-width:1.5}
+.pvt-halo{stroke:rgba(232,201,106,.32);stroke-width:7}
+.pvt-light{stroke:#FFF1C6;stroke-width:2.2}
+@media (max-width:600px){.pv-glow{border-radius:16px}}
+
+/* ---- Classic 360: soft, ~700ms ---- */
+.pv-modal.open .pv-backdrop{animation:pvBackIn .65s ease both}
+.pv-modal.open.pv-classic .pv-stage{animation:pvStageIn .7s cubic-bezier(.22,1,.36,1) both}
+.pv-modal.open.pv-classic .pv-heading{animation:pvTitleUp .62s cubic-bezier(.22,1,.36,1) .14s both}
+
+/* ---- VIP 360: premium, ~1.4s ---- */
+.pv-modal.open.pv-vip .pv-backdrop{animation:pvBackIn .75s ease both}
+.pv-vip .pv-aura{display:block}
+.pv-vip .pv-glow{display:block}
+.pv-vip .pv-trace{display:block}
+.pv-vip .pv-heading::after{display:block}
+.pv-modal.open.pv-vip .pv-aura{animation:pvAuraIn 1.1s cubic-bezier(.22,1,.36,1) both}
+.pv-modal.open.pv-vip .pv-stage{animation:pvFadeIn .35s ease both}
+.pv-modal.open.pv-vip .pv-frame{animation:pvVipBorder 1.15s ease both}
+.pv-modal.open.pv-vip .pv-frame video{animation:pvVidZoom 1s cubic-bezier(.22,1,.36,1) .1s both}
+.pv-modal.open.pv-vip .pv-heading{animation:pvTitleFocus .55s cubic-bezier(.22,1,.36,1) .62s both}
+.pv-modal.open.pv-vip .pv-heading::after{animation:pvShimmer .8s ease-in-out 1.12s both}
+.pv-modal.open.pv-vip .pv-glow{animation:pvGlowIn .5s ease 1s both,pvBreathe 3.6s ease-in-out 1.5s infinite}
+
+/* ---- exit (both) ---- */
+.pv-modal.closing .pv-backdrop,.pv-modal.closing .pv-confetti{animation:pvFadeOut .3s ease forwards}
+.pv-modal.closing .pv-dialog{animation:pvDialogOut .26s ease forwards}
+
+@keyframes pvBackIn{from{opacity:0}to{opacity:1}}
+@keyframes pvFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pvFadeOut{to{opacity:0}}
+@keyframes pvDialogOut{to{opacity:0;transform:scale(.97)}}
+@keyframes pvStageIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes pvTitleUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes pvTitleFocus{from{opacity:0;filter:blur(9px);transform:translateY(6px) scale(1.03)}to{opacity:1;filter:blur(0);transform:none}}
+@keyframes pvShimmer{from{background-position:160% 0}to{background-position:-60% 0}}
+@keyframes pvVidZoom{from{opacity:0;transform:scale(1.07)}to{opacity:1;transform:none}}
+@keyframes pvAuraIn{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:none}}
+@keyframes pvVipBorder{0%,62%{border-color:rgba(232,201,106,0);box-shadow:0 0 0 0 rgba(0,0,0,0)}100%{border-color:rgba(232,201,106,.6);box-shadow:0 0 0 1px rgba(232,201,106,.4),0 0 18px rgba(201,168,76,.35),0 0 44px rgba(201,168,76,.22)}}
+@keyframes pvGlowIn{from{opacity:0}to{opacity:.7}}
+@keyframes pvBreathe{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .pv-modal.open .pv-backdrop,.pv-modal.open .pv-stage,.pv-modal.open .pv-heading,.pv-modal.open .pv-heading::after,
+  .pv-modal.open .pv-frame,.pv-modal.open .pv-frame video,.pv-modal.open .pv-aura,.pv-modal.open .pv-glow{animation:none}
+}
+
 html.a11y-contrast .pkg-video-btn{background:#000 !important;border:1px solid #ffd84d !important;color:#fff !important}
 html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fill:#ffd84d !important}
 </style>
@@ -4232,21 +4305,26 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
 <!-- ===== PACKAGE VIDEO PLAYER (opens from "לחצו לצפייה" on each package) ===== -->
 <div class="pv-modal" id="pv-modal" role="dialog" aria-modal="true" aria-labelledby="pv-title" hidden>
   <div class="pv-backdrop" data-pv-close></div>
+  <canvas class="pv-confetti" id="pv-confetti" aria-hidden="true"></canvas>
   <div class="pv-dialog">
-    <div class="pv-top">
-      <div class="pv-title" id="pv-title">סרטון המחשה · <span id="pv-title-pkg"></span></div>
+    <div class="pv-title" id="pv-title">סרטון המחשה · <span id="pv-title-pkg"></span></div>
+    <div class="pv-heading" id="pv-heading" dir="ltr" aria-hidden="true"><span class="pvh-name"></span> <span class="pvh-num"></span></div>
+    <div class="pv-stage">
+      <div class="pv-aura" aria-hidden="true"></div>
+      <div class="pv-glow" aria-hidden="true"></div>
+      <div class="pv-frame" id="pv-frame">
+        <video id="pv-video" playsinline webkit-playsinline loop preload="none" disablepictureinpicture></video>
+        <div class="pv-spinner" aria-hidden="true"></div>
+        <div class="pv-paused" aria-hidden="true"><svg viewBox="0 0 10 11"><path d="M1.6.4C1 0 0 .4 0 1.2v8.6c0 .8 1 1.2 1.6.8l7.6-4.3c.6-.4.6-1.2 0-1.6z"/></svg></div>
+        <div class="pv-empty">
+          <svg viewBox="0 0 17 14" aria-hidden="true"><rect x="0" y="5" width="2.2" height="9" rx="1.1"/><rect x="3.7" y="2" width="2.2" height="12" rx="1.1"/><rect x="7.4" y="0" width="2.2" height="14" rx="1.1"/><rect x="11.1" y="3" width="2.2" height="11" rx="1.1"/><rect x="14.8" y="6" width="2.2" height="8" rx="1.1"/></svg>
+          <p>הסרטון של החבילה יעלה בקרוב</p>
+        </div>
+      </div>
+      <svg class="pv-trace" id="pv-trace" aria-hidden="true"><rect class="pvt-draw"/><rect class="pvt-halo"/><rect class="pvt-light"/></svg>
       <button type="button" class="pv-close" data-pv-close aria-label="סגירת הסרטון">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
-    </div>
-    <div class="pv-frame" id="pv-frame">
-      <video id="pv-video" playsinline webkit-playsinline loop preload="none" disablepictureinpicture></video>
-      <div class="pv-spinner" aria-hidden="true"></div>
-      <div class="pv-paused" aria-hidden="true"><svg viewBox="0 0 10 11"><path d="M1.6.4C1 0 0 .4 0 1.2v8.6c0 .8 1 1.2 1.6.8l7.6-4.3c.6-.4.6-1.2 0-1.6z"/></svg></div>
-      <div class="pv-empty">
-        <svg viewBox="0 0 17 14" aria-hidden="true"><rect x="0" y="5" width="2.2" height="9" rx="1.1"/><rect x="3.7" y="2" width="2.2" height="12" rx="1.1"/><rect x="7.4" y="0" width="2.2" height="14" rx="1.1"/><rect x="11.1" y="3" width="2.2" height="11" rx="1.1"/><rect x="14.8" y="6" width="2.2" height="8" rx="1.1"/></svg>
-        <p>הסרטון של החבילה יעלה בקרוב</p>
-      </div>
     </div>
   </div>
 </div>
@@ -4270,9 +4348,186 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
   var frame = document.getElementById('pv-frame');
   var video = document.getElementById('pv-video');
   var titlePkg = document.getElementById('pv-title-pkg');
-  if(!modal || !frame || !video) return;
+  var heading = document.getElementById('pv-heading');
+  var dialog = modal && modal.querySelector('.pv-dialog');
+  var stage = modal && modal.querySelector('.pv-stage');
+  var trace = document.getElementById('pv-trace');
+  if(!modal || !frame || !video || !dialog) return;
 
-  var lastTrigger = null, savedScrollY = 0, closeTimer = null;
+  var lastTrigger = null, savedScrollY = 0, closeTimer = null, burstTimer = null, traceAnims = [];
+
+  function motionOK(){
+    return !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) &&
+           !document.documentElement.classList.contains('a11y-noanim');
+  }
+
+  /* ================= GOLD CONFETTI (canvas) =================
+     metallic paper strips: flip around their own axis (light + shade change),
+     sway, varied speed, some soft-focus for depth; never painted over the
+     title / video / close button (soft clear zone around them). */
+  var confetti = (function(){
+    var cvs = document.getElementById('pv-confetti');
+    var ctx = cvs && cvs.getContext && cvs.getContext('2d');
+    if(!ctx) return { start:function(){}, stop:function(){}, burst:function(){}, refresh:function(){} };
+    var PAL = [[201,168,76],[232,201,106],[214,184,104],[240,226,186],[150,118,44],[226,196,120]];
+    var parts = [], raf = 0, last = 0, running = false, W = 0, H = 0, dpr = 1, target = 30, zone = null;
+    var started = 0, probeN = 0, probeT = 0, probed = false;   // smoothness check
+    /* soft-focus pieces: blurred once into small sprites, then just stamped (no per-frame blur = smooth on iPhone) */
+    var SPR_W = 48, SPR_H = 32, CORE_W = 20, CORE_H = 10, sprites = null;
+    function makeSprites(){
+      sprites = PAL.map(function(c){
+        var s = document.createElement('canvas'); s.width = SPR_W; s.height = SPR_H;
+        var g = s.getContext('2d');
+        g.shadowColor = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; g.shadowBlur = 6; g.shadowOffsetX = 1000;
+        g.fillStyle = '#000'; g.fillRect((SPR_W - CORE_W) / 2 - 1000, (SPR_H - CORE_H) / 2, CORE_W, CORE_H);   // only the blur lands on the sprite
+        return s;
+      });
+    }
+
+    function measureZone(){
+      var r = dialog.getBoundingClientRect(), pad = 12;
+      zone = { l:r.left - pad - 14, t:r.top - pad, r:r.right + pad, b:r.bottom + pad };   // -14: room for the X
+    }
+    function resize(){
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+      target = Math.round(Math.max(24, Math.min(46, (W * H) / 15000)));   // moderate: lots of clean black left
+      measureZone();
+    }
+    function rnd(a, b){ return a + Math.random() * (b - a); }
+    function make(x, y, vx, vy){
+      var z = Math.random();                                 // depth 0 (far) .. 1 (near)
+      var w = 4.5 + z * 5.5;
+      var ci = Math.random() < .12 ? 3 : [0,1,2,4,5][(Math.random() * 5) | 0], c = PAL[ci];
+      return {
+        x:x, y:y, vx:vx || 0, vy:vy || 0,
+        term: (26 + z * 46) * rnd(.85, 1.15),               // slow, varied fall speed
+        w:w, h:w * rnd(.42, .6), c:c, ci:ci,
+        rot:rnd(0, 6.283), vrot:rnd(-1.1, 1.1),
+        flip:rnd(0, 6.283), vflip:rnd(2.4, 5.6) * (Math.random() < .5 ? -1 : 1),
+        swayA:rnd(8, 24) * (.6 + z * .6), swayF:rnd(.6, 1.4), swayP:rnd(0, 6.283),
+        soft: z < .2 || z > .93,                             // out-of-focus ones (far + very near)
+        a: .6 + z * .38, age: 0
+      };
+    }
+    function seed(){
+      parts = [];
+      for(var i = 0; i < target; i++) parts.push(make(rnd(0, W), rnd(-H * .3, H * .62)));   // already falling, fades in softly
+    }
+    function burst(){
+      if(!running) return;
+      var r = frame.getBoundingClientRect();
+      for(var s = 0; s < 2; s++){
+        var dir = s ? 1 : -1, x0 = s ? r.right : r.left;
+        for(var i = 0; i < 13; i++){
+          var p = make(x0 + dir * rnd(2, 10), r.top + r.height * rnd(.22, .62), dir * rnd(120, 290), -rnd(150, 320));
+          p.burst = true; p.age = 1; parts.push(p);
+        }
+      }
+    }
+    function fadeFor(x, y){
+      if(!zone) return 1;
+      var dx = Math.max(zone.l - x, 0, x - zone.r), dy = Math.max(zone.t - y, 0, y - zone.b);
+      var d = Math.sqrt(dx * dx + dy * dy);
+      return d >= 26 ? 1 : d / 26;
+    }
+    function tick(t){
+      if(!running) return;
+      raf = requestAnimationFrame(tick);
+      var rawDt = (t - last) / 1000;
+      var dt = Math.min(.05, rawDt || .016); last = t;
+      /* after the entrance (0.9s–2.4s) measure the real frame rate once; if it's choppy,
+         switch to lite mode: no live background blur + fewer pieces. Smooth devices keep everything. */
+      if(!probed){
+        var age = (t - started) / 1000;
+        if(age > .9 && rawDt > 0 && rawDt < .5){ probeN++; probeT += rawDt; }
+        if(age > 2.4){
+          probed = true;
+          if(probeN && probeT / probeN > 1 / 50){
+            modal.classList.add('pv-lite');
+            target = Math.max(16, Math.round(target * .6));
+            var keep = 0; parts = parts.filter(function(q){ return q.burst || keep++ < target; });
+          }
+        }
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cvs.width, cvs.height);
+      var alive = 0;
+      for(var i = parts.length - 1; i >= 0; i--){
+        var p = parts[i];
+        if(p.vy < p.term) p.vy = Math.min(p.term, p.vy + 430 * dt); else p.vy += (p.term - p.vy) * Math.min(1, 3 * dt);
+        p.vx *= Math.exp(-2.4 * dt);
+        p.swayP += p.swayF * dt * 2;
+        p.x += (p.vx + Math.sin(p.swayP) * p.swayA) * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vrot * dt; p.flip += p.vflip * dt; p.age += dt;
+        if(p.y > H + 20 || p.x < -40 || p.x > W + 40){
+          if(p.burst || alive >= target){ parts.splice(i, 1); continue; }
+          var n = make(rnd(0, W), -rnd(10, 60)); parts[i] = n; p = n;
+        }
+        if(!p.burst) alive++;
+        var f = fadeFor(p.x, p.y) * Math.min(1, p.age / .7); if(f <= 0) continue;
+        var fl = Math.cos(p.flip), sy = Math.max(.1, Math.abs(fl));
+        var shade = (.58 + .42 * sy) * (fl < 0 ? .86 : 1);              // facing the light vs. edge-on / back side
+        var spec = Math.pow(Math.max(0, Math.sin(p.flip + p.rot * .5)), 10) * .8;   // metallic glint
+        var c = p.c;
+        var rr = (c[0] * shade + (255 - c[0] * shade) * spec) | 0,
+            gg = (c[1] * shade + (236 - c[1] * shade) * spec) | 0,
+            bb = (c[2] * shade + (172 - c[2] * shade) * spec) | 0;
+        var cs = Math.cos(p.rot), sn = Math.sin(p.rot);
+        ctx.setTransform(dpr * cs, dpr * sn, -dpr * sn * sy, dpr * cs * sy, dpr * p.x, dpr * p.y);
+        ctx.fillStyle = 'rgb(' + rr + ',' + gg + ',' + bb + ')';
+        if(p.soft && sprites){                                           // soft focus: stamp the pre-blurred sprite
+          var sw = SPR_W * p.w / CORE_W, sh = SPR_H * p.h / CORE_H;
+          ctx.globalAlpha = Math.min(1, p.a * f * (.75 + .25 * sy));
+          ctx.drawImage(sprites[p.ci], -sw / 2, -sh / 2, sw, sh);
+        } else {
+          ctx.globalAlpha = p.a * f;       ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+    function start(){
+      stop();
+      if(!motionOK()) return;
+      if(!sprites) makeSprites();
+      resize(); seed(); running = true; last = started = performance.now(); probeN = 0; probeT = 0; probed = false;
+      raf = requestAnimationFrame(tick);
+    }
+    function stop(){
+      running = false; cancelAnimationFrame(raf); parts = [];
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvs.width, cvs.height);
+    }
+    return { start:start, stop:stop, burst:burst, refresh:function(){ if(running) resize(); },
+             _state:function(){ return { running:running, count:parts.length, target:target, probed:probed, lite:modal.classList.contains('pv-lite') }; } };
+  })();
+
+  /* ================= VIP: gold light running around the frame ================= */
+  function runTrace(){
+    traceAnims.forEach(function(a){ try { a.cancel(); } catch(e){} }); traceAnims = [];
+    if(!trace || !trace.animate || !motionOK()) return;
+    var w = frame.offsetWidth, h = frame.offsetHeight;
+    var r = parseFloat(getComputedStyle(frame).borderTopLeftRadius) || 16;
+    trace.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    var rw = w - 1.5, rh = h - 1.5, rx = Math.max(0, r - .75);
+    var P = 2 * (rw + rh) - (8 - 2 * Math.PI) * rx, L = P * .16;
+    [].forEach.call(trace.querySelectorAll('rect'), function(el){
+      el.setAttribute('x', .75); el.setAttribute('y', .75);
+      el.setAttribute('width', rw); el.setAttribute('height', rh);
+      el.setAttribute('rx', rx); el.setAttribute('ry', rx);
+    });
+    var draw = trace.querySelector('.pvt-draw'), halo = trace.querySelector('.pvt-halo'), light = trace.querySelector('.pvt-light');
+    var T = 980, ease = 'cubic-bezier(.45,.05,.35,1)';
+    draw.style.strokeDasharray = P + ' ' + P;
+    halo.style.strokeDasharray = light.style.strokeDasharray = L + ' ' + (P + L);
+    traceAnims.push(draw.animate([{ strokeDashoffset:P }, { strokeDashoffset:0 }], { duration:T, easing:ease, fill:'forwards' }));
+    [halo, light].forEach(function(el){
+      traceAnims.push(el.animate([{ strokeDashoffset:L }, { strokeDashoffset:L - P }], { duration:T, easing:ease, fill:'forwards' }));
+    });
+    // visible while it draws, then hands over to the real gold border
+    traceAnims.push(trace.animate([{ opacity:1 }, { opacity:1, offset:.82 }, { opacity:0 }], { duration:T + 380, easing:'ease', fill:'forwards' }));
+  }
 
   function stopVideo(){
     try { video.pause(); } catch(e){}
@@ -4281,23 +4536,33 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
     try { video.load(); } catch(e){}          // releases the network stream
   }
 
+  function setHeading(pkg){
+    var m = String(pkg).match(/^(.*?)\s*(\d+)\s*$/);
+    var name = m ? m[1] : pkg, num = m ? m[2] : '';
+    heading.querySelector('.pvh-name').textContent = name;
+    heading.querySelector('.pvh-num').textContent = num;
+    heading.setAttribute('data-label', num ? name + ' ' + num : name);
+  }
+
   function open(pkg, trigger){
     var cfg = PACKAGE_VIDEOS[pkg] || {};
-    clearTimeout(closeTimer);
+    var isVip = /vip/i.test(pkg);
+    clearTimeout(closeTimer); clearTimeout(burstTimer);
     lastTrigger = trigger || null;
     savedScrollY = window.scrollY || window.pageYOffset || 0;
     titlePkg.textContent = pkg;
     modal.setAttribute('aria-label', 'סרטון המחשה של חבילת ' + pkg);
+    setHeading(pkg);
 
-    frame.classList.remove('empty', 'loading');
+    frame.classList.remove('empty', 'loading', 'paused');
     if(cfg.src){
       frame.classList.add('loading');
       if(cfg.poster) video.setAttribute('poster', cfg.poster); else video.removeAttribute('poster');
       video.src = cfg.src;                       // loaded only now, on demand
       video.muted = false;
-      var p = video.play();                      // inside the click gesture -> plays with sound
+      var p = video.play();                      // starts right away — never waits for the entrance animation
       if(p && p.catch){
-        p.catch(function(){                      // browser refused sound: start muted, user can unmute
+        p.catch(function(){                      // browser refused sound: start muted, a tap turns it on
           video.muted = true;
           video.play().catch(function(){});
         });
@@ -4307,36 +4572,58 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
       frame.classList.add('empty');
     }
 
+    // (re)start the entrance cleanly, even if reopened mid-exit
+    modal.classList.remove('open', 'closing', 'pv-classic', 'pv-vip', 'pv-lite');
+    modal.hidden = true; void modal.offsetWidth;
+    modal.classList.add(isVip ? 'pv-vip' : 'pv-classic');
     sizeLikeGallery();
-    frame.classList.remove('paused');
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
-    requestAnimationFrame(function(){ modal.classList.add('open'); });
+    void modal.offsetWidth;
+    modal.classList.add('open');
+    confetti.start();
+    if(isVip){
+      runTrace();
+      burstTimer = setTimeout(confetti.burst, 260);   // small, controlled burst from both sides
+    }
     var closeBtn = modal.querySelector('.pv-close');
     if(closeBtn) setTimeout(function(){ closeBtn.focus({ preventScroll:true }); }, 60);
   }
 
   function close(){
-    if(modal.hidden) return;
+    if(modal.hidden || modal.classList.contains('closing')) return;
+    clearTimeout(burstTimer);
     stopVideo();
-    frame.classList.remove('loading','paused');
-    modal.classList.remove('open');
+    frame.classList.remove('loading', 'paused');
+    modal.classList.add('closing');
     document.body.style.overflow = '';
     // return the visitor exactly where they were
     if(Math.abs((window.scrollY || 0) - savedScrollY) > 1) window.scrollTo(0, savedScrollY);
     if(lastTrigger) { try { lastTrigger.focus({ preventScroll:true }); } catch(e){} }
-    closeTimer = setTimeout(function(){ modal.hidden = true; }, 330);
+    closeTimer = setTimeout(function(){
+      confetti.stop();
+      traceAnims.forEach(function(a){ try { a.cancel(); } catch(e){} }); traceAnims = [];
+      modal.classList.remove('open', 'closing', 'pv-classic', 'pv-vip', 'pv-lite');
+      modal.hidden = true;
+    }, 320);
   }
 
-  /* same size as the gallery card on this screen (read from the live gallery) */
+  /* same size as before: a bit larger than the gallery card, always fits the screen (incl. the title) */
   function sizeLikeGallery(){
     var gi = document.querySelector('.gallery-slide.is-active .gallery-item') || document.querySelector('.gallery-item');
     var w = gi ? gi.offsetWidth : 0;
     if(w <= 100) w = window.innerWidth <= 600 ? (window.innerWidth - 40) / 2 - 16 : 234;
-    var SCALE = 1.3;                              // a bit larger than the gallery card
-    var maxW = Math.min(window.innerWidth - 48, (window.innerHeight - 72) * 9 / 16);  // always fits the screen
-    modal.querySelector('.pv-dialog').style.setProperty('--pv-w', Math.round(Math.min(w * SCALE, maxW)) + 'px');
+    var SCALE = 1.3;
+    // height budget: video (w*16/9) + title (~w*.135 + 16px) + paddings
+    var maxW = Math.min(window.innerWidth - 48, (window.innerHeight - 88) / (16 / 9 + .135));
+    dialog.style.setProperty('--pv-w', Math.round(Math.min(w * SCALE, maxW)) + 'px');
   }
+
+  window.addEventListener('resize', function(){
+    if(modal.hidden) return;
+    sizeLikeGallery();
+    requestAnimationFrame(confetti.refresh);
+  });
 
   /* no control bar: tap the video to pause / resume (or to turn sound on if the browser started it muted) */
   frame.addEventListener('click', function(){
@@ -4362,7 +4649,7 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
     if(modal.hidden) return;
     if(e.key === 'Escape'){ close(); return; }
     if(e.key === 'Tab'){                         // keep focus inside the player
-      var f = [].slice.call(modal.querySelectorAll('button, video[controls]')).filter(function(el){ return el.offsetParent !== null; });
+      var f = [].slice.call(modal.querySelectorAll('button')).filter(function(el){ return el.offsetParent !== null; });
       if(!f.length) return;
       var first = f[0], last = f[f.length-1];
       if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
@@ -4371,6 +4658,7 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
   });
 
   window.openPackageVideo = open;   // optional hook
+  window.__pvConfetti = confetti;   // for diagnostics
 })();
 </script>
 
