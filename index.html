@@ -4503,10 +4503,14 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
              _state:function(){ return { running:running, count:parts.length, target:target, probed:probed, lite:modal.classList.contains('pv-lite') }; } };
   })();
 
-  /* ================= VIP: gold light running around the frame ================= */
-  function runTrace(){
-    traceAnims.forEach(function(a){ try { a.cancel(); } catch(e){} }); traceAnims = [];
-    if(!trace || !trace.animate || !motionOK()) return;
+  /* ================= VIP: gold light running around the frame =================
+     opening: one quick lap that draws the frame (~1s); after that the light keeps
+     travelling around the frame in step with the video — one full lap per video
+     length. It follows the video's own clock: it stops when the video is paused
+     and carries on smoothly when the video loops. */
+  var traceGeo = null, traceRaf = 0, traceFrac = 0, traceLastCT = 0;
+
+  function traceGeometry(){
     var w = frame.offsetWidth, h = frame.offsetHeight;
     var r = parseFloat(getComputedStyle(frame).borderTopLeftRadius) || 16;
     trace.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
@@ -4517,16 +4521,63 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
       el.setAttribute('width', rw); el.setAttribute('height', rh);
       el.setAttribute('rx', rx); el.setAttribute('ry', rx);
     });
+    trace.querySelector('.pvt-draw').style.strokeDasharray = P + ' ' + P;
+    trace.querySelector('.pvt-halo').style.strokeDasharray = trace.querySelector('.pvt-light').style.strokeDasharray = L + ' ' + (P + L);
+    return { P:P, L:L };
+  }
+  function setLight(off){
+    trace.querySelector('.pvt-halo').style.strokeDashoffset = off;
+    trace.querySelector('.pvt-light').style.strokeDashoffset = off;
+  }
+  function stopTraceLoop(){ cancelAnimationFrame(traceRaf); traceRaf = 0; }
+  function resetTrace(){
+    stopTraceLoop();
+    traceAnims.forEach(function(a){ try { a.cancel(); } catch(e){} }); traceAnims = [];
+    if(!trace) return;
+    trace.style.opacity = '';
+    [].forEach.call(trace.querySelectorAll('rect'), function(el){ el.style.strokeDashoffset = ''; el.style.opacity = ''; });
+  }
+  function traceStep(){
+    if(modal.hidden || modal.classList.contains('closing') || !modal.classList.contains('pv-vip')){ traceRaf = 0; return; }
+    traceRaf = requestAnimationFrame(traceStep);
+    var dur = (isFinite(video.duration) && video.duration > 0) ? video.duration : 16;
+    var ct = video.currentTime || 0, d = ct - traceLastCT; traceLastCT = ct;
+    if(d < 0) d += dur;            // the video looped back to the start
+    if(d < 0 || d > 1) d = 0;      // safety for a jump / stall
+    traceFrac = (traceFrac + d / dur) % 1;
+    setLight(traceGeo.L - traceGeo.P * traceFrac);
+  }
+  function startTraceLoop(){
+    // hand over from the opening lap: same spot, now driven by the video's time
+    traceAnims = traceAnims.filter(function(a){
+      if(a._light){ try { a.cancel(); } catch(e){} return false; }
+      return true;
+    });
+    traceFrac = 0; traceLastCT = video.currentTime || 0;
+    setLight(traceGeo.L);
+    stopTraceLoop();
+    traceRaf = requestAnimationFrame(traceStep);
+  }
+  function runTrace(){
+    resetTrace();
+    if(!trace || !trace.animate || !motionOK()) return;
+    traceGeo = traceGeometry();
+    var P = traceGeo.P, L = traceGeo.L;
     var draw = trace.querySelector('.pvt-draw'), halo = trace.querySelector('.pvt-halo'), light = trace.querySelector('.pvt-light');
     var T = 980, ease = 'cubic-bezier(.45,.05,.35,1)';
-    draw.style.strokeDasharray = P + ' ' + P;
-    halo.style.strokeDasharray = light.style.strokeDasharray = L + ' ' + (P + L);
+    trace.style.opacity = '1';
+    // the drawn line reveals the frame, then fades into the real gold border
     traceAnims.push(draw.animate([{ strokeDashoffset:P }, { strokeDashoffset:0 }], { duration:T, easing:ease, fill:'forwards' }));
+    traceAnims.push(draw.animate([{ opacity:1 }, { opacity:1, offset:.82 }, { opacity:0 }], { duration:T + 380, easing:'ease', fill:'forwards' }));
+    // the light: one quick opening lap, then it keeps going with the video
+    var lastLap = null;
     [halo, light].forEach(function(el){
-      traceAnims.push(el.animate([{ strokeDashoffset:L }, { strokeDashoffset:L - P }], { duration:T, easing:ease, fill:'forwards' }));
+      var a = el.animate([{ strokeDashoffset:L }, { strokeDashoffset:L - P }], { duration:T, easing:ease, fill:'forwards' });
+      a._light = true; traceAnims.push(a); lastLap = a;
     });
-    // visible while it draws, then hands over to the real gold border
-    traceAnims.push(trace.animate([{ opacity:1 }, { opacity:1, offset:.82 }, { opacity:0 }], { duration:T + 380, easing:'ease', fill:'forwards' }));
+    lastLap.onfinish = function(){
+      if(!modal.hidden && !modal.classList.contains('closing') && modal.classList.contains('pv-vip')) startTraceLoop();
+    };
   }
 
   function stopVideo(){
@@ -4602,7 +4653,7 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
     if(lastTrigger) { try { lastTrigger.focus({ preventScroll:true }); } catch(e){} }
     closeTimer = setTimeout(function(){
       confetti.stop();
-      traceAnims.forEach(function(a){ try { a.cancel(); } catch(e){} }); traceAnims = [];
+      resetTrace();
       modal.classList.remove('open', 'closing', 'pv-classic', 'pv-vip', 'pv-lite');
       modal.hidden = true;
     }, 320);
@@ -4623,6 +4674,7 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
     if(modal.hidden) return;
     sizeLikeGallery();
     requestAnimationFrame(confetti.refresh);
+    if(traceRaf) requestAnimationFrame(function(){ traceGeo = traceGeometry(); });
   });
 
   /* no control bar: tap the video to pause / resume (or to turn sound on if the browser started it muted) */
