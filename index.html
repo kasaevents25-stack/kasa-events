@@ -1579,6 +1579,15 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
           </div>
 
           <div class="gallery-slide">
+            <div class="gallery-item" style="--thumb:url('/videos/event-booth-party-start.jpg')">
+              <video class="gallery-video gallery-local-video" src="/videos/event-booth-party.mp4" poster="/videos/event-booth-party-start.jpg" muted playsinline preload="none"></video>
+              <button class="gallery-item-click-catcher" type="button" data-lightbox-open aria-label="פתיחת הסרטון במסך מלא"></button>
+              <div class="video-badge">VIDEO</div>
+              <div class="gallery-overlay"><span>אירוע — עמדה ורחבה</span></div>
+            </div>
+          </div>
+
+          <div class="gallery-slide">
             <div class="gallery-item" style="--thumb:url('/videos/party-reel-start.jpg')">
               <video class="gallery-video gallery-local-video" src="/videos/party-reel.mp4" poster="/videos/party-reel-start.jpg" muted playsinline preload="none"></video>
               <button class="gallery-item-click-catcher" type="button" data-lightbox-open aria-label="פתיחת הסרטון במסך מלא"></button>
@@ -1660,6 +1669,7 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
         <button class="gallery-dot" data-i="5" aria-label="וידאו 6"></button>
         <button class="gallery-dot" data-i="6" aria-label="וידאו 7"></button>
         <button class="gallery-dot" data-i="7" aria-label="וידאו 8"></button>
+        <button class="gallery-dot" data-i="8" aria-label="וידאו 9"></button>
       </div>
 
       <div class="guide-link">
@@ -2438,6 +2448,11 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
     'חתונה — אירוע': {
       video:  'https://res.cloudinary.com/dchc5d5lr/video/upload/copy_D9711E05-C165-47B5-AA67-E71969F3CA79_py6dbr.mp4',
       poster: 'https://res.cloudinary.com/dchc5d5lr/video/upload/so_2/copy_D9711E05-C165-47B5-AA67-E71969F3CA79_py6dbr.jpg'
+    },
+    // stored in the site itself (videos/ folder), not on Cloudinary
+    'אירוע — עמדה ורחבה': {
+      video:  '/videos/event-booth-party.mp4',
+      poster: '/videos/event-booth-party-start.jpg'
     },
     // stored in the site itself (videos/ folder), not on Cloudinary
     'מסיבה — אירוע מועדון': {
