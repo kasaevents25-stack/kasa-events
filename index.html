@@ -1579,6 +1579,15 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
           </div>
 
           <div class="gallery-slide">
+            <div class="gallery-item" style="--thumb:url('/videos/event-31-12-start.jpg')">
+              <video class="gallery-video gallery-local-video" src="/videos/event-31-12.mp4" poster="/videos/event-31-12-start.jpg" muted playsinline preload="none"></video>
+              <button class="gallery-item-click-catcher" type="button" data-lightbox-open aria-label="פתיחת הסרטון במסך מלא"></button>
+              <div class="video-badge">VIDEO</div>
+              <div class="gallery-overlay"><span>אירוע — אווירת 360</span></div>
+            </div>
+          </div>
+
+          <div class="gallery-slide">
             <div class="gallery-item" style="--thumb:url('/videos/event-booth-party-start.jpg')">
               <video class="gallery-video gallery-local-video" src="/videos/event-booth-party.mp4" poster="/videos/event-booth-party-start.jpg" muted playsinline preload="none"></video>
               <button class="gallery-item-click-catcher" type="button" data-lightbox-open aria-label="פתיחת הסרטון במסך מלא"></button>
@@ -1670,6 +1679,7 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
         <button class="gallery-dot" data-i="6" aria-label="וידאו 7"></button>
         <button class="gallery-dot" data-i="7" aria-label="וידאו 8"></button>
         <button class="gallery-dot" data-i="8" aria-label="וידאו 9"></button>
+        <button class="gallery-dot" data-i="9" aria-label="וידאו 10"></button>
       </div>
 
       <div class="guide-link">
@@ -2450,6 +2460,10 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
       poster: 'https://res.cloudinary.com/dchc5d5lr/video/upload/so_2/copy_D9711E05-C165-47B5-AA67-E71969F3CA79_py6dbr.jpg'
     },
     // stored in the site itself (videos/ folder), not on Cloudinary
+    'אירוע — אווירת 360': {
+      video:  '/videos/event-31-12.mp4',
+      poster: '/videos/event-31-12-start.jpg'
+    },
     'אירוע — עמדה ורחבה': {
       video:  '/videos/event-booth-party.mp4',
       poster: '/videos/event-booth-party-start.jpg'
