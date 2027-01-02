@@ -1,6 +1,7 @@
 // One renderer for everything: thumbnails, the live preview and the exported PNG.
 // It always draws on a 1080x1920 canvas; the preview is the same canvas scaled by CSS,
 // so what the customer sees and what is exported are the same pixels.
+import { autoText } from './names.js';
 export const W = 1080, H = 1920;
 export const FONTS = {
   classic: { name: 'קלאסי', scale: 1, lh: 1.02 },
@@ -31,17 +32,6 @@ export function loadImage(url) {
   }
   return images.get(url);
 }
-
-/* ---------- names and dates ---------- */
-export function joinNames(a, b) { return !b ? a : HEB.test(a + b) ? `${a} ו${b}` : `${a} & ${b}`; }
-export function toInitials(names) {
-  const t = names.trim();
-  let p = t.split(/\s*(?:&|\+|\/|\band\b)\s*/i).filter(Boolean);
-  if (p.length < 2) { const m = t.match(/^(.+?)\s+ו-?(\S.*)$/); if (m) p = [m[1], m[2]]; }
-  const c = (s) => [...s.trim()][0]?.toUpperCase() || '';
-  return p.length >= 2 ? `${c(p[0])} & ${c(p[1])}` : c(t);
-}
-export const formatDate = (iso) => iso.split('-').reverse().join('.');
 
 /* ---------- ornaments (drawn, so they stay sharp and recolour with the palette) ---------- */
 function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -268,10 +258,9 @@ export async function exportPng(t, d, logo, url) {
   return b;
 }
 export function defaults(t, ev, keep) {
-  const names = keep?.text.names ?? joinNames(ev.name1, ev.name2);
   return {
     templateId: t.id, font: t.fonts.includes(keep?.font) ? keep.font : t.font, palette: t.palettes.some((p) => p.id === keep?.palette) ? keep.palette : t.palette,
     arrangement: t.arrangements[0].id, photo: keep?.photo || null,
-    text: keep?.text || { names, initials: toInitials(names), date: formatDate(ev.date), caption: '' },
+    text: keep?.text || { ...autoText(ev), caption: '' },
   };
 }

@@ -1,5 +1,6 @@
 import { h, fill, icon, api, ApiError, ERR, dialog, toast, mmss, parseTime, player, readPhoto } from './ui.js';
-import { FONTS, defaults, photoBox, photoId, photoRect, exportPng, formatDate, toInitials, loadImage, W } from './render.js';
+import { FONTS, defaults, photoBox, photoId, photoRect, exportPng, loadImage, W } from './render.js';
+import { COUPLE, TWO, TYPES, joinNames, toInitials, formatDate } from './names.js';
 import { createStage, thumb } from './stage.js';
 
 const root = document.getElementById('app');
@@ -40,33 +41,75 @@ addEventListener('online', () => failed && flush().catch(() => {}));
 addEventListener('pagehide', () => { if (dirty && !busy) { call('ev/save', { body: { rev: S.event.rev, state }, keepalive: true }).then((r) => { S.event.rev = r.rev; }).catch(() => { dirty = true; }); dirty = false; } });
 addEventListener('pageshow', (e) => { if (e.persisted) reload(); });
 async function reload(msg) { S = await call('ev/get'); adopt(); render(); if (msg) toast(msg); }
+const filled = () => !!(S.event.name1 && S.event.date);
 function adopt() {
   state = { step: 'song', song: null, design: null, ...S.event.state }; past = []; dirty = false;
   if (state.design && !tpl() && !locked()) state.design = null;
-  step = locked() ? 'done' : state.step === 'edit' && !state.design ? 'design' : state.step;
+  step = locked() ? 'done' : !filled() ? 'details' : state.step === 'edit' && !state.design ? 'design' : state.step;
 }
 
 /* ---------- frame of every screen ---------- */
-const STEPS = [['song', 'שיר'], ['design', 'עיצוב'], ['review', 'אישור']];
-function go(s) { player.stop(); step = s; if (state.step !== s) { state.step = s; changed(); } render(); scrollTo(0, 0); root.querySelector('h1')?.focus({ preventScroll: true }); }
+const STEPS = [['details', 'פרטים'], ['song', 'שיר'], ['design', 'עיצוב'], ['review', 'אישור']];
+function go(s) { player.stop(); document.querySelector('.toast.bad')?.remove(); step = s; if (s !== 'details' && state.step !== s) { state.step = s; changed(); } render(); scrollTo(0, 0); root.querySelector('h1')?.focus({ preventScroll: true }); }
 function logoEl() { return S.logo.fileId ? h('img.brand-img', { src: url(S.logo.fileId), alt: 'Kasa Events' }) : h('span.brand', { dir: 'ltr' }, 'Kasa ', h('b', 'Events')); }
 function shell(kicker, title, sub, content, foot) {
   const e = S.event, cur = step === 'edit' ? 'design' : step;
   root.className = `wrap s-${step}`;
   fill(root,
-    h('header.top', h('p.who', h('bdi', e.name2 ? `${e.name1} ${/[֐-׿]/.test(e.name1 + e.name2) ? 'ו' : '& '}${e.name2}` : e.name1), h('span', ' · '), h('bdi', { dir: 'ltr' }, formatDate(e.date))), logoEl()),
-    step !== 'done' && h('nav.steps', { 'aria-label': 'שלבים' }, STEPS.map(([id, name]) => h('button', { type: 'button', 'aria-current': id === cur ? 'step' : null, onclick: () => tryGo(id) }, name))),
+    h('header.top', h('p.who', filled() && [h('bdi', joinNames(e.name1, e.name2)), h('span', ' · '), h('bdi', { dir: 'ltr' }, formatDate(e.date))]), logoEl()),
+    step !== 'done' && filled() && h('nav.steps', { 'aria-label': 'שלבים' }, STEPS.map(([id, name]) => h('button', { type: 'button', 'aria-current': id === cur ? 'step' : null, onclick: () => tryGo(id) }, name))),
     ownerOf && h('p.owner', 'צפייה בתור מנהל. השינויים נשמרים באירוע של הלקוח.'),
     h('main', h('div.head', h('div', h('p.kicker', kicker), h('h1', { tabindex: '-1' }, title), sub && h('p.sub', sub)), step !== 'done' && saveEl), content),
     foot && h('div.foot', h('div.foot-in', foot)));
 }
-function tryGo(id) {
+async function tryGo(id) {
+  if (step === 'details' && id !== 'details' && leaveDetails && !await leaveDetails()) return;
   if (id === 'review' && !state.design) { toast('קודם בוחרים עיצוב.'); return go('design'); }
   go(id);
 }
 const cta = (label, fn, arrow) => h('button.btn.gold', { type: 'button', onclick: fn }, label, arrow && icon('next'));
 
-/* ---------- step 1: song ---------- */
+/* ---------- step 1: details of the event ---------- */
+const NAME_LABEL = { bar: 'שם חתן בר המצווה', bat: 'שם כלת בת המצווה', brit: 'השם שיופיע בעיצוב', birthday: 'שם חוגג או חוגגת יום ההולדת', business: 'שם החברה או האירוע' };
+let leaveDetails = null;
+function detailsStep() {
+  const e = S.event, first = !filled(), v = { type: e.type || '', name1: e.name1, name2: e.name2, date: e.date || '' };
+  const types = h('fieldset.opts.types'), names = h('div.names'), now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const date = h('input', { type: 'date', dir: 'ltr', id: 'd-date', value: v.date, required: true, oninput: (x) => { v.date = x.target.value; blank(); } });
+  const blank = () => date.classList.toggle('blank', !date.value);
+  const field = (k, label) => h('label.field', h('span', label), h('input', { type: 'text', dir: 'auto', id: `d-${k}`, maxlength: TWO.includes(v.type) ? 38 : 60, value: v[k], autocomplete: 'off', oninput: (x) => { v[k] = x.target.value; } }));
+  const when = h('div.names', h('label.field', h('span', 'תאריך האירוע'), h('span.datebox', date, h('span.ph', { 'aria-hidden': 'true' }, 'בחירת תאריך'))), h('p.hint', 'התאריך משמש כאן רק לעיצוב. הוא לא קובע הזמנה ולא משנה הזמנה קיימת.'));
+  const paint = () => {
+    types.replaceChildren(h('legend', 'איזה אירוע חוגגים?'), ...Object.entries(TYPES).map(([id, n]) => h('button.chip', { type: 'button', 'aria-pressed': String(v.type === id), onclick: () => { v.type = id; paint(); } }, n)));
+    when.hidden = !v.type;
+    fill(names, v.type && (TWO.includes(v.type) ? [field('name1', 'שם ראשון'), field('name2', COUPLE.includes(v.type) ? 'שם שני' : 'שם שני (לא חובה)')] : field('name1', NAME_LABEL[v.type])), v.type && h('p.hint', 'כתבו בעברית או באנגלית, בדיוק כמו שתרצו לראות בסרטונים.'));
+  };
+  const bad = (m, el) => { toast(m, true); el?.focus(); return false; };
+  const btn = cta(first ? 'המשך לבחירת שיר' : 'שמירת הפרטים', () => leaveDetails().then((ok) => ok && go(first ? 'song' : state.step)), true);
+  leaveDetails = async () => {
+    const two = TWO.includes(v.type), n = { type: v.type, name1: v.name1.trim(), name2: two ? v.name2.trim() : '', date: v.date };
+    if (!n.type) return bad('בחרו את סוג האירוע.');
+    if (!n.name1) return bad(two ? 'כתבו את השם הראשון.' : 'כתבו את השם שיופיע בעיצוב.', document.getElementById('d-name1'));
+    if (COUPLE.includes(n.type) && !n.name2) return bad('כתבו את השם השני.', document.getElementById('d-name2'));
+    if (!n.date) return bad('בחרו את תאריך האירוע.', date);
+    if (n.date !== e.date && n.date < today) return bad('התאריך שבחרתם כבר עבר. בדקו את היום, החודש והשנה.', date);
+    if (!first && ['type', 'name1', 'name2', 'date'].every((k) => n[k] === (e[k] || ''))) return true;
+    btn.disabled = true;
+    try {
+      await flush();
+      const r = await call('ev/details', { body: { rev: S.event.rev, ...n } });
+      S.event = r.event; state = { ...state, design: S.event.state.design ?? state.design }; past = [];
+      if (r.kept.length) toast(`את ${r.kept.length > 1 ? 'השמות והתאריך' : r.kept[0] === 'names' ? 'השמות' : 'התאריך'} בעיצוב שיניתם קודם ידנית, ולכן הם נשארו. אפשר לעדכן אותם בשלב העיצוב.`);
+      paintSave('נשמר', 'ok');
+      return true;
+    } catch (x) { if (x.code === 'stale') await reload(x.message); else if (x.code === 'locked') await reload(x.message); else toast(x.message, true); return false; } finally { btn.disabled = false; }
+  };
+  shell('01 / פרטים', 'קצת על האירוע שלכם', 'השמות והתאריך יופיעו בעיצוב של הסרטונים', h('div.details', types, names, when), btn);
+  paint(); blank();
+}
+
+/* ---------- step 2: song ---------- */
 function timeField(get, set, name, songId, src) {
   const inp = h('input', { type: 'text', inputmode: 'numeric', dir: 'ltr', maxlength: 5, value: mmss(get()), 'aria-label': `תחילת הקטע${name ? ` בשיר ${name}` : ''}, דקות ושניות`, onfocus: (e) => e.target.select(), onchange: (e) => { let v = e.target.value.trim(); if (/^\d{3,4}$/.test(v)) v = `${v.slice(0, -2)}:${v.slice(-2)}`; const t = parseTime(v); if (t == null) toast('כתבו זמן בדקות ושניות, למשל 00:42', true); else set(t); e.target.value = mmss(get()); } });
   const bump = (n) => () => { set(Math.max(0, get() + n)); inp.value = mmss(get()); };
@@ -102,12 +145,12 @@ function songStep() {
     ].filter(Boolean));
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   }
-  shell('01 / מוזיקה', 'איזה שיר ילווה אתכם?', 'השיר שיתנגן בסרטונים של האורחים', body, cta('המשך לעיצוב', () => { if (!songOk()) return toast(song().mode === 'other' ? 'כתבו שם של שיר או הדביקו קישור.' : 'בחרו שיר, או השאירו לנו לבחור.'); go('design'); }, true));
+  shell('02 / מוזיקה', 'איזה שיר ילווה אתכם?', 'השיר שיתנגן בסרטונים של האורחים', body, cta('המשך לעיצוב', () => { if (!songOk()) return toast(song().mode === 'other' ? 'כתבו שם של שיר או הדביקו קישור.' : 'בחרו שיר, או השאירו לנו לבחור.'); go('design'); }, true));
   paint();
 }
 function songOk() { const s = state.song; return !!s && (s.mode === 'surprise' || (s.mode === 'list' && S.songs.some((x) => x.id === s.songId)) || (s.mode === 'other' && !!(s.title?.trim() || /^https?:\/\/\S+\.\S+/i.test(s.link || '')))); }
 
-/* ---------- step 2: choosing a design ---------- */
+/* ---------- step 3: choosing a design ---------- */
 function designStep() {
   const grid = h('div.grid'), tabs = h('div.tabs', { role: 'group', 'aria-label': 'סינון עיצובים' });
   const thumbs = new Map();
@@ -120,11 +163,11 @@ function designStep() {
       return h(`button.card${on ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(on), onclick: () => { if (!on) { state.design = defaults(t, S.event, state.design); past = []; changed(); paint(); } } }, h('span.pic', thumbs.get(t.id), on && h('span.dot.in', icon('check'))), h('span.cap', t.name));
     }));
   }
-  shell('02 / עיצוב', 'הסגנון שלכם', 'כך ייראו השמות והתאריך על הסרטונים', [tabs, grid], cta('התאמה אישית', open, true));
+  shell('03 / עיצוב', 'הסגנון שלכם', 'כך ייראו השמות והתאריך על הסרטונים', [tabs, grid], cta('התאמה אישית', open, true));
   paint();
 }
 
-/* ---------- step 2b: editing ---------- */
+/* ---------- step 3b: editing ---------- */
 let panel = 'text';
 function record(k) { const now = Date.now(); if (k !== lastKey || now - lastAt > 1200) { past.push(clone(state.design)); if (past.length > 60) past.shift(); } lastKey = k; lastAt = now; }
 function editStep() {
@@ -210,7 +253,7 @@ function editStep() {
     stage.cv.tabIndex = stage.cv.classList.contains('grab') ? 0 : -1;
   }
   gestures(stage, () => t, edit);
-  shell('02 / התאמה אישית', 'בעיצוב שלכם', null, h('div.editor', h('div.look', stage.el), h('div.side', h('div.bar-top', tabs, h('div.tools2', undo, reset)), controls)),
+  shell('03 / התאמה אישית', 'בעיצוב שלכם', null, h('div.editor', h('div.look', stage.el), h('div.side', h('div.bar-top', tabs, h('div.tools2', undo, reset)), controls)),
     [h('button.btn.ghost.slim', { type: 'button', onclick: () => go('design') }, 'עיצוב אחר'), cta('המשך לאישור', () => go('review'), true)]);
   paint(); stage.update(t, state.design);
   if (S.event.clientNote === 'photo_ready' && !editStep.told) { editStep.told = true; toast('התמונה שלכם מוכנה, בלי הרקע.'); }
@@ -244,7 +287,7 @@ function gestures(stage, t, edit) {
   cv.addEventListener('keydown', (e) => { const m = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key]; if (!m || !active()) return; e.preventDefault(); edit('drag', (d) => { d.photo.x += m[0]; d.photo.y += m[1]; }); settle(); });
 }
 
-/* ---------- step 3: review ---------- */
+/* ---------- step 4: review ---------- */
 function songLine(s, list) {
   if (!s) return [h('b', 'עוד לא בחרתם שיר')];
   if (s.mode === 'surprise') return [h('b', 'אנחנו נבחר שיר בשבילכם')];
@@ -267,7 +310,8 @@ function reviewStep() {
       await reload(); scrollTo(0, 0);
     } catch (e) { toast(e instanceof ApiError || /[א-ת]/.test(e.message) ? e.message : 'לא כל התמונות והגופנים נטענו. בדקו את החיבור ונסו שוב.', true); if (step === 'review') { send.disabled = false; send.textContent = 'אישור ושליחה'; } if (e.code === 'stale') reload(); }
   } }, 'אישור ושליחה');
-  shell('03 / אישור', 'רגע לפני ששולחים', 'בדקו את השמות, התאריך והשיר', h('div.editor', h('div.look.tall', stage.el), h('div.side',
+  shell('04 / אישור', 'רגע לפני ששולחים', 'בדקו את השמות, התאריך והשיר', h('div.editor', h('div.look.tall', stage.el), h('div.side',
+    h('div.sum', h('div', h('small', 'האירוע'), h('b', h('bdi', joinNames(S.event.name1, S.event.name2))), h('span', TYPES[S.event.type], ' · ', h('bdi', { dir: 'ltr' }, formatDate(S.event.date)))), h('button.link', { type: 'button', onclick: () => go('details') }, 'שינוי')),
     h('div.sum', h('div', h('small', 'השיר'), songLine(state.song, S.songs)), h('button.link', { type: 'button', onclick: () => go('song') }, 'שינוי')),
     h('div.sum', h('div', h('small', 'העיצוב'), h('b', t.name), h('span', h('bdi', d.text.names)), h('span', h('bdi', d.text.date))), h('button.link', { type: 'button', onclick: () => go('edit') }, 'שינוי')),
     waiting && h('div.note', h('b', 'התמונה עדיין אצלנו לעיבוד'), h('p', 'אפשר יהיה לאשר אחרי שנסיים להסיר את הרקע. הכל שמור, ואפשר לסגור ולחזור בקישור.')),
@@ -290,7 +334,7 @@ function doneStep() {
   stage.update(a.snapshot.template, a.snapshot.design, {});
 }
 
-function render() { ({ song: songStep, design: designStep, edit: editStep, review: reviewStep, done: doneStep })[step](); }
+function render() { ({ details: detailsStep, song: songStep, design: designStep, edit: editStep, review: reviewStep, done: doneStep })[step](); }
 function fail(title, text, again) { root.className = 'wrap fail'; root.replaceChildren(h('main.center', h('span.brand', { dir: 'ltr' }, 'Kasa ', h('b', 'Events')), h('h1', title), h('p.sub', text), again && h('button.btn.gold', { type: 'button', onclick: start }, 'לנסות שוב'), h('a.link', { href: 'https://wa.me/972529762788', rel: 'noopener noreferrer' }, 'לכתוב לנו בוואטסאפ'))); }
 async function start() {
   if (!key && !ownerOf) return fail('צריך קישור אישי', 'העמוד נפתח מהקישור שקיבלתם מאיתנו בוואטסאפ.');

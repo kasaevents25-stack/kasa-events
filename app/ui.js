@@ -15,7 +15,7 @@ export function h(tag, props, ...kids) {
   return el;
 }
 /** Like replaceChildren, but skips null/false and flattens lists. */
-export const fill = (el, ...kids) => el.replaceChildren(...kids.flat(4).filter((c) => c != null && c !== false));
+export const fill = (el, ...kids) => el.replaceChildren(...kids.flat(4).filter((c) => c != null && c !== false && c !== ''));
 const P = {
   play: 'M8 5.5v13l11-6.5z', pause: 'M7 5h3.6v14H7zM13.4 5H17v14h-3.6z', check: 'M5 12.5l4.6 4.5L19 7.5', back: 'M9 5l7 7-7 7', next: 'M15 5l-7 7 7 7', undo: 'M9 7L4 12l5 5M4 12h10a5 5 0 010 10h-2',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 9.5h.01', grow: 'M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6', close: 'M6 6l12 12M18 6L6 18', note: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM19 16a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z', star: 'M12 4l2.3 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.8 2.7 1.1-5.4-4-3.7 5.4-.6z', plus: 'M12 5v14M5 12h14',
@@ -28,6 +28,7 @@ export function icon(name) {
 export const ERR = {
   offline: 'אין חיבור לאינטרנט. ננסה שוב אוטומטית.', bad_link: 'הקישור לא פעיל. בקשו מ-Kasa Events קישור חדש.', locked: 'הבחירות כבר נשלחו, ולכן הן נעולות לעריכה.', stale: 'העיצוב עודכן ממכשיר אחר.',
   too_large: 'הקובץ גדול מדי.', bad_image: 'הקובץ הזה אינו תמונה נתמכת. נסו JPG או PNG.', too_many_files: 'הועלו יותר מדי תמונות לאירוע הזה. פנו אלינו ונעזור.', awaiting: 'התמונה עדיין אצלנו לעיבוד. נעדכן אתכם כשהיא מוכנה.',
+  details_missing: 'קודם ממלאים את פרטי האירוע.', name_missing: 'חסר שם.', bad_date: 'התאריך לא תקין.', bad_type: 'בחרו את סוג האירוע.',
   not_configured: 'השירות עדיין לא הופעל.', storage_missing: 'אחסון הקבצים עדיין לא חובר.', server: 'משהו השתבש אצלנו. נסו שוב בעוד רגע.', song_missing: 'חסרה בחירת שיר.', design_missing: 'חסרה בחירת עיצוב.', photo_missing: 'קודם צריך להעלות תמונה.',
 };
 export class ApiError extends Error { constructor(code, data, status) { super(ERR[code] || ERR.server); this.code = code; this.data = data; this.status = status; } }

@@ -39,6 +39,12 @@ h2{font-size:1rem;margin:22px 0 4px}
 .btn.danger{border:1px solid rgba(240,160,140,.45);color:var(--bad);font-weight:500}
 .foot{position:fixed;inset-inline:0;bottom:0;z-index:5;background:var(--black);border-top:1px solid var(--line);padding:12px 20px calc(12px + env(safe-area-inset-bottom))}
 .foot-in{max-width:500px;margin-inline:auto;display:flex;gap:10px}
+/* details */
+.details{display:grid;gap:20px}.names{display:grid;gap:14px}.names:empty,.names[hidden]{display:none}.types .chip{padding-inline:14px}
+.datebox{position:relative;display:block}.datebox input{display:block;-webkit-appearance:none;appearance:none;text-align:right;min-width:0}
+.datebox input::-webkit-date-and-time-value{text-align:right}.datebox input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;opacity:0;cursor:pointer}
+.datebox .ph{position:absolute;inset-block:0;inset-inline-start:15px;display:none;align-items:center;color:#8a8375;font-size:16px;pointer-events:none}
+.datebox input.blank:not(:focus){color:transparent}.datebox input.blank:not(:focus)+.ph{display:flex}
 /* songs */
 .list{border-top:1px solid var(--line)}
 .song{border-bottom:1px solid var(--line)}
@@ -106,7 +112,7 @@ input[type=range]{accent-color:var(--gold);width:100%;min-height:44px;background
 @keyframes up{from{transform:translateY(10px);opacity:0}}
 @media (hover:hover) and (pointer:fine){.btn.gold:hover:not(:disabled){background:var(--gold-light)}.btn.ghost:hover,.chip:hover,.card:hover .pic{border-color:var(--gold-border)}.link:hover{color:var(--champagne)}}
 @media (min-width:860px){
-  .wrap{max-width:980px;padding-inline:32px;padding-top:24px}.grid{grid-template-columns:repeat(4,1fr)}.s-song main,.s-song .steps{max-width:620px;margin-inline:auto}.foot-in{max-width:620px}
+  .wrap{max-width:980px;padding-inline:32px;padding-top:24px}.grid{grid-template-columns:repeat(4,1fr)}.s-song main,.s-song .steps,.s-details main,.s-details .steps{max-width:620px;margin-inline:auto}.foot-in{max-width:620px}
   .editor{display:grid;grid-template-columns:auto 1fr;gap:44px;align-items:start}.look .frame,.look.tall .frame{height:min(66dvh,680px)}
   .s-edit .look{margin:0;padding:0;top:20px}.s-edit .tools{inset-inline-end:8px}.s-edit .bar-top{position:static}.s-edit .head{margin:18px 0 14px}.s-edit .kicker{display:block}.s-edit h1{font-size:1.5rem}
 }
