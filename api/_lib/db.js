@@ -14,8 +14,8 @@ create table if not exists ks_sessions(hash text primary key, pw text not null, 
 create table if not exists ks_attempts(id bigserial primary key, who text not null, at timestamptz not null default now());
 create index if not exists ks_attempts_i on ks_attempts(who, at);
 create table if not exists ks_events(
-  id uuid primary key default gen_random_uuid(), token text unique, name1 text not null, name2 text not null default '',
-  event_date date not null, event_type text not null, phone text not null default '', notes text not null default '',
+  id uuid primary key default gen_random_uuid(), token text unique, name1 text not null default '', name2 text not null default '',
+  event_date date, event_type text, phone text not null default '', notes text not null default '',
   status text not null default 'not_started', rev int not null default 0, state jsonb not null default '{}',
   client_note text not null default '', created_at timestamptz not null default now(), updated_at timestamptz not null default now());
 create table if not exists ks_files(
@@ -32,6 +32,14 @@ create table if not exists ks_approvals(
   rev int not null, snapshot jsonb not null, png_id uuid not null references ks_files(id) on delete cascade,
   created_at timestamptz not null default now(), approved_at timestamptz, revoked_at timestamptz);
 create index if not exists ks_approvals_e on ks_approvals(event_id);
+`;
+
+// Version 2: an event starts empty and the customer fills in the details. Existing events are untouched.
+const V2 = `
+alter table ks_events alter column name1 set default '', alter column event_date drop not null, alter column event_type drop not null;
+alter table ks_events add column if not exists num serial;
+alter table ks_events add column if not exists create_key text;
+create unique index if not exists ks_events_ck on ks_events(create_key);
 `;
 
 async function init() {
@@ -51,6 +59,11 @@ async function init() {
       for (const t of TEMPLATES) await c.query('insert into ks_templates(id,data,sort) values($1,$2,$3)', [t.id, JSON.stringify(t), i++]);
       i = 0;
       for (const s of SONGS) await c.query('insert into ks_songs(site_url,note,recommended,sort) values($1,$2,true,$3)', [s.url, s.note, i++]);
+    }
+    const ver = (await c.query("select value from ks_settings where key='schema'")).rows[0]?.value || 1;
+    if (ver < 2) {
+      await c.query(V2);
+      await c.query("insert into ks_settings values('schema','2') on conflict(key) do update set value='2'");
     }
     await c.query('commit');
   } catch (e) {

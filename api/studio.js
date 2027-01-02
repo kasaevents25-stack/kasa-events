@@ -4,11 +4,11 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import * as db from './_lib/db.js';
 import * as files from './_lib/files.js';
+import { COUPLE, TYPES, syncText } from '../app/names.js';
 
 const { q, one, tx, settings, setSetting } = db;
 const MAX_BODY = 4.2 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const TYPES = ['wedding', 'henna', 'bar', 'bat', 'brit', 'birthday', 'business', 'other'];
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
 class Fail extends Error { constructor(status, code, extra) { super(code); this.status = status; this.code = code; this.extra = extra; } }
@@ -17,7 +17,7 @@ const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(d
 const str = (v, max) => (typeof v === 'string' ? v.normalize('NFC').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, max) : '');
 const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 const uuid = (v) => (typeof v === 'string' && UUID.test(v) ? v : null);
-const ymd = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const ymd = (d) => { if (!d) return null; const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
 async function bytes(req) {
   need(Number(req.headers.get('content-length') || 0) <= MAX_BODY, 413, 'too_large');
@@ -71,7 +71,7 @@ async function login(req) {
 
 /* ---------- shaping data ---------- */
 const scopeOf = (ev) => `${ev.id}.${sha(ev.token || '').slice(0, 10)}`;
-const eventView = (e) => ({ id: e.id, name1: e.name1, name2: e.name2, date: ymd(e.event_date), type: e.event_type, status: e.status, rev: e.rev, state: e.state, clientNote: e.client_note, updated: e.updated_at });
+const eventView = (e) => ({ id: e.id, num: e.num, name1: e.name1, name2: e.name2, date: ymd(e.event_date), type: e.event_type, status: e.status, rev: e.rev, state: e.state, clientNote: e.client_note, updated: e.updated_at });
 const songView = (s, url) => ({ id: s.id, title: s.title, artist: s.artist, recommended: s.recommended, audio: s.file_id ? url(s.file_id) : s.site_url || null });
 function templateFiles(t, set) { if (t.asset?.fileId) set.add(t.asset.fileId); }
 
@@ -142,8 +142,26 @@ async function addImage(buf, { eventId = null, kind, dir, types }) {
   return one('insert into ks_files(event_id,kind,path,mime,size) values($1,$2,$3,$4,$5) returning *', [eventId, kind, path, mime, buf.length]);
 }
 
+/* ---------- event details ---------- */
+function detailFields(b) {
+  const type = str(b.type, 20), two = COUPLE.includes(type), line = (x, n) => str(x, n).replace(/\s+/g, ' ');
+  need(Object.hasOwn(TYPES, type), 400, 'bad_type');
+  const name1 = line(b.name1, two ? 38 : 60), name2 = two ? line(b.name2, 38) : '', date = str(b.date, 10);
+  need(name1 && (name2 || !two), 400, 'name_missing');
+  need(/^20\d\d-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date).toISOString().startsWith(date), 400, 'bad_date');
+  return { name1, name2, date, type };
+}
+/** Saves the details and carries them into the design. An approved file is a snapshot and never changes here. */
+async function setDetails(query, cur, v, status) {
+  const before = { name1: cur.name1, name2: cur.name2, date: ymd(cur.event_date), type: cur.event_type }, d = cur.state?.design;
+  const { text, kept } = d && before.name1 ? syncText(d.text, before, v) : { text: d?.text, kept: [] };
+  const state = d ? { ...cur.state, design: { ...d, text } } : cur.state;
+  const e = (await query('update ks_events set name1=$2,name2=$3,event_date=$4,event_type=$5,state=$6,status=$7,rev=rev+1,updated_at=now() where id=$1 returning *', [cur.id, v.name1, v.name2, v.date, v.type, JSON.stringify(state), status]))[0];
+  return { event: eventView(e), kept };
+}
+
 /* ---------- customer routes (the owner may use them too, to help) ---------- */
-const OPEN = ['not_started', 'in_progress', 'awaiting_processing'];
+const OPEN = ['awaiting_details', 'not_started', 'in_progress', 'awaiting_processing'];
 const ev = {
   async get(c) { return bundle(c.ev, c.scope); },
 
@@ -153,6 +171,7 @@ const ev = {
       const cur = (await query('select * from ks_events where id=$1 for update', [c.ev.id]))[0];
       need(OPEN.includes(cur.status), 409, 'locked', { event: eventView(cur) });
       need(b.rev === cur.rev, 409, 'stale', { event: eventView(cur) });
+      need(cur.name1 && cur.event_date, 409, 'details_missing');
       const state = await cleanState(b.state, cur, query);
       const status = cur.status === 'not_started' ? 'in_progress' : cur.status;
       const e = (await query('update ks_events set state=$2,status=$3,rev=rev+1,updated_at=now() where id=$1 returning *', [cur.id, JSON.stringify(state), status]))[0];
@@ -160,8 +179,20 @@ const ev = {
     });
   },
 
+  /** "A little about your event": filled in by the customer, on the event their link belongs to. */
+  async details(c) {
+    const b = await body(c.req), v = detailFields(b);
+    return tx(async (query) => {
+      const cur = (await query('select * from ks_events where id=$1 for update', [c.ev.id]))[0];
+      need(OPEN.includes(cur.status), 409, 'locked', { event: eventView(cur) });
+      need(b.rev === cur.rev, 409, 'stale', { event: eventView(cur) });
+      return setDetails(query, cur, v, ['awaiting_details', 'not_started'].includes(cur.status) ? 'in_progress' : cur.status);
+    });
+  },
+
   async photo(c) {
     need(OPEN.includes(c.ev.status), 409, 'locked');
+    need(c.ev.name1, 409, 'details_missing');
     const kind = c.p.get('kind') === 'cut' ? 'cut' : 'source';
     const n = await one("select count(*)::int n from ks_files where event_id=$1 and kind in ('source','cut')", [c.ev.id]);
     need(n.n < 60, 429, 'too_many_files');
@@ -224,13 +255,6 @@ const reopen = (id) => tx(async (query) => {
 
 /* ---------- owner routes ---------- */
 const newToken = () => randomBytes(24).toString('base64url');
-function eventFields(b) {
-  const name1 = str(b.name1, 40), name2 = str(b.name2, 40), date = str(b.date, 10), type = str(b.type, 20);
-  need(name1, 400, 'name_missing');
-  need(/^\d{4}-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date).toISOString().startsWith(date), 400, 'bad_date');
-  need(TYPES.includes(type), 400, 'bad_type');
-  return [name1, name2, date, type, str(b.phone, 20).replace(/[^\d+]/g, ''), str(b.notes, 1000)];
-}
 const MEDIA = { song: { 'audio/mpeg': 20, 'audio/mp4': 20 }, demo: { 'video/mp4': 60 } };
 const own = {
   async me() { const s = await settings(true); return { ok: 1, storage: files.configured, message: s.message }; },
@@ -249,15 +273,25 @@ const own = {
     const song = e.state?.song?.songId ? await one('select title,artist from ks_songs where id=$1', [e.state.song.songId]) : null;
     return { ...b, token: e.token, phone: e.phone, notes: e.notes, song, pics: pics.map((p) => ({ ...p, url: files.signedUrl(secret, p.id, 'a') })), history: history.map((h) => ({ ...h, url: files.signedUrl(secret, h.png_id, 'a') })) };
   },
+  /** An empty event with its own link. The key makes a repeated request (bad connection) return the same event. */
   async eventCreate(c) {
-    const e = await one('insert into ks_events(name1,name2,event_date,event_type,phone,notes,token) values($1,$2,$3,$4,$5,$6,$7) returning id,token', [...eventFields(await body(c.req)), newToken()]);
-    return e;
+    const key = uuid((await body(c.req)).key);
+    need(key, 400, 'bad_request');
+    await q("insert into ks_events(token,create_key,status) values($1,$2,'awaiting_details') on conflict(create_key) do nothing", [newToken(), key]);
+    return one('select id,token,num from ks_events where create_key=$1', [key]);
   },
   async eventUpdate(c) {
     const b = await body(c.req);
-    const r = await one('update ks_events set name1=$2,name2=$3,event_date=$4,event_type=$5,phone=$6,notes=$7 where id=$1 returning id', [uuid(b.id), ...eventFields(b)]);
-    need(r, 404, 'not_found');
-    return r;
+    return tx(async (query) => {
+      const cur = (await query('select * from ks_events where id=$1 for update', [uuid(b.id)]))[0];
+      need(cur, 404, 'not_found');
+      await query('update ks_events set phone=$2,notes=$3 where id=$1', [cur.id, str(b.phone, 20).replace(/[^\d+]/g, ''), str(b.notes, 1000)]);
+      // Notes can be kept before the customer filled anything in.
+      if (!cur.name1 && !str(b.name1, 60) && !str(b.name2, 60) && !b.date) return { event: eventView(cur), kept: [] };
+      const v = detailFields(b);
+      if (v.name1 === cur.name1 && v.name2 === cur.name2 && v.date === ymd(cur.event_date) && v.type === cur.event_type) return { event: eventView(cur), kept: [] };
+      return setDetails(query, cur, v, cur.status === 'awaiting_details' ? 'not_started' : cur.status);
+    });
   },
   async link(c) {
     const b = await body(c.req);

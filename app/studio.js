@@ -1,16 +1,17 @@
 import { h, fill, icon, api, ApiError, dialog, toast, mmss, player, readPhoto } from './ui.js';
-import { FONTS, defaults, joinNames, formatDate, exportPng } from './render.js';
+import { FONTS, defaults, exportPng } from './render.js';
+import { COUPLE, TYPES, joinNames, formatDate } from './names.js';
 import { createStage, thumb } from './stage.js';
 
 const root = document.getElementById('app');
 const call = api();
-const STATUS = { not_started: 'טרם התחילו', in_progress: 'בתהליך', awaiting_processing: 'ממתין לעיבוד', submitted: 'נשלח לבדיקה', approved: 'מאושר' };
-const TYPES = { wedding: 'חתונה', henna: 'חינה', bar: 'בר מצווה', bat: 'בת מצווה', brit: 'ברית / בריתה', birthday: 'יום הולדת', business: 'אירוע חברה', other: 'אחר' };
+const STATUS = { awaiting_details: 'ממתין למילוי', not_started: 'טרם התחילו', in_progress: 'בתהליך', awaiting_processing: 'ממתין לעיבוד', submitted: 'נשלח לבדיקה', approved: 'מאושר' };
 const ERRS = { name_missing: 'חסר שם.', bad_date: 'התאריך לא תקין.', wrong_password: 'הסיסמה לא נכונה.', too_many: 'יותר מדי ניסיונות. נסו שוב בעוד רבע שעה.', password_missing: 'עוד לא הוגדרה סיסמת ניהול (ADMIN_PASSWORD, לפחות 12 תווים) ב-Vercel.', not_configured: 'בסיס הנתונים עוד לא חובר ב-Vercel.', storage_missing: 'אחסון הקבצים (Blob) עוד לא חובר ב-Vercel.', title_missing: 'כתבו שם לשיר לפני שמציגים אותו ללקוחות.', link_missing: 'ההודעה חייבת לכלול {link}.', bad_media: 'הקובץ לא נתמך. שיר: MP3 או M4A. סרטון: MP4.', not_submitted: 'האירוע לא ממתין לאישור.', locked: 'האירוע נעול. קודם פותחים אותו מחדש.', too_large: 'הקובץ גדול מדי.', bad_template: 'יש ערך לא תקין בתבנית.' };
 const msg = (e) => ERRS[e.code] || e.message;
 const guard = (fn) => async (...a) => { const b = a[0]?.currentTarget; if (b) b.disabled = true; try { await fn(...a); } catch (e) { if (e.code === 'login') return login(); toast(msg(e), true); } finally { if (b) b.disabled = false; } };
 const btn = (label, fn, cls = '.ghost') => h(`button.btn${cls}`, { type: 'button', onclick: guard(fn) }, label);
-const pair = (e) => joinNames(e.name1, e.name2);
+/** Until the customer fills in the details the event has a temporary name. */
+const pair = (e) => (e.name1 ? joinNames(e.name1, e.name2) : `אירוע חדש #${e.num}`);
 const linkOf = (token) => `${location.origin}/my-event#${token}`;
 let me;
 
@@ -39,24 +40,35 @@ async function events() {
   const rows = h('div.rows'), sel = h('div.tabs', { role: 'group', 'aria-label': 'סינון' });
   const paint = () => {
     sel.replaceChildren(...[['all', 'הכל'], ['todo', 'מחכים לי'], ['open', 'אצל הלקוח'], ['approved', 'מאושרים']].map(([id, n]) => h('button', { type: 'button', 'aria-pressed': String(f === id), onclick: () => { f = id; paint(); } }, n)));
-    const show = list.filter((e) => f === 'all' || (f === 'todo' ? ['submitted', 'awaiting_processing'].includes(e.status) : f === 'open' ? ['not_started', 'in_progress'].includes(e.status) : e.status === f));
-    rows.replaceChildren(...(show.length ? show.map((e) => h('button.ev', { type: 'button', onclick: () => { location.hash = `event=${e.id}`; } }, h('b', h('bdi', pair(e))), h('small', TYPES[e.type], ' · ', h('bdi', { dir: 'ltr' }, formatDate(e.date)), !e.token && ' · הקישור מבוטל'), h(`span.st.${e.status}`, STATUS[e.status]))) : [h('p.empty', list.length ? 'אין אירועים בסינון הזה.' : 'עוד אין אירועים. לחצו על "אירוע חדש" כדי ליצור את הראשון.')]));
+    const show = list.filter((e) => f === 'all' || (f === 'todo' ? ['submitted', 'awaiting_processing'].includes(e.status) : f === 'open' ? ['awaiting_details', 'not_started', 'in_progress'].includes(e.status) : e.status === f));
+    rows.replaceChildren(...(show.length ? show.map((e) => h('button.ev', { type: 'button', onclick: () => { location.hash = `event=${e.id}`; } }, h('b', h('bdi', pair(e))), h('small', e.name1 ? [TYPES[e.type], ' · ', h('bdi', { dir: 'ltr' }, formatDate(e.date))] : e.notes ? h('bdi', e.notes.split('\n')[0].slice(0, 60)) : 'הלקוח עוד לא מילא פרטים', !e.token && ' · הקישור מבוטל'), h(`span.st.${e.status}`, STATUS[e.status]))) : [h('p.empty', list.length ? 'אין אירועים בסינון הזה.' : 'עוד אין אירועים. לחצו על "יצירת קישור ללקוח" ושלחו אותו בוואטסאפ.')]));
   };
-  shell('events', h('div.title', h('h1', 'אירועים'), btn('אירוע חדש', () => { location.hash = 'new'; }, '.gold')), sel, rows); paint();
+  shell('events', h('div.title', h('h1', 'אירועים'), btn('יצירת קישור ללקוח', create, '.gold')), sel, rows); paint();
 }
-function eventForm(e, onSave, label) {
-  const f = {}, inp = (k, l, a = {}) => h('label.field', l, (f[k] = h('input', { type: 'text', dir: 'auto', value: e[k] || '', maxlength: 40, ...a })));
-  const type = (f.type = h('select', Object.entries(TYPES).map(([v, n]) => h('option', { value: v, selected: v === (e.type || 'wedding') }, n))));
-  return h('form', { onsubmit: guard(async (x) => { x.preventDefault(); await onSave(Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value]))); }) },
-    h('div.formgrid', inp('name1', 'שם ראשון'), inp('name2', 'שם שני (לא חובה)'), inp('date', 'תאריך האירוע', { type: 'date', dir: 'ltr', required: true }), h('label.field', 'סוג האירוע', type), inp('phone', 'טלפון הלקוח לוואטסאפ (לא חובה)', { type: 'tel', dir: 'ltr', maxlength: 20 }),
-      h('label.field.wide', 'הערות פנימיות (הלקוח לא רואה)', (f.notes = h('textarea', { rows: 2, maxlength: 1000, value: e.notes || '' })))),
-    h('div.acts', h('button.btn.gold', { type: 'submit' }, label)));
+let createKey = null;
+/** One press, one event. If the connection drops, pressing again completes the same request and does not add another event. */
+async function create() {
+  createKey ||= crypto.randomUUID();
+  const r = await call('own/eventCreate', { body: { key: createKey } });
+  createKey = null;
+  location.hash = `event=${r.id}`; toast('הקישור מוכן לשליחה.');
 }
-function newEvent() { shell('events', h('h1', 'אירוע חדש'), h('p.sub', 'השמות והתאריך יופיעו ללקוח כבר בתצוגות של העיצובים.'), h('br'), eventForm({}, async (v) => { const r = await call('own/eventCreate', { body: v }); location.hash = `event=${r.id}`; toast('האירוע נוצר, והקישור מוכן לשליחה.'); }, 'יצירת אירוע וקישור')); }
+function eventForm(e, onSave) {
+  const v = { type: e.type || '', name1: e.name1, name2: e.name2 }, names = h('div.formgrid.wide');
+  const paint = () => { const two = COUPLE.includes(v.type), f = (k, l) => h('label.field', l, h('input', { type: 'text', dir: 'auto', maxlength: two ? 38 : 60, value: v[k], oninput: (x) => { v[k] = x.target.value; } })); fill(names, f('name1', two ? 'שם ראשון' : 'השם שיופיע בעיצוב'), two && f('name2', 'שם שני')); };
+  const type = h('select', { onchange: (x) => { v.type = x.target.value; paint(); } }, h('option', { value: '', disabled: true, selected: !v.type }, 'בחירה'), Object.entries(TYPES).map(([k, n]) => h('option', { value: k, selected: k === v.type }, n)));
+  const date = h('input', { type: 'date', dir: 'ltr', value: e.date || '' }), phone = h('input', { type: 'tel', dir: 'ltr', maxlength: 20, value: e.phone || '' }), notes = h('textarea', { rows: 3, maxlength: 1000, value: e.notes || '' });
+  paint();
+  return h('form', { onsubmit: guard(async (x) => { x.preventDefault(); await onSave({ ...v, name2: COUPLE.includes(v.type) ? v.name2 : '', date: date.value, phone: phone.value, notes: notes.value }); }) },
+    h('div.formgrid', h('label.field', 'סוג האירוע', type), h('label.field', 'תאריך האירוע', date), names, h('label.field.wide', 'הערות פנימיות (הלקוח לא רואה)', notes), h('label.field', 'טלפון הלקוח, לרישום שלכם (לא חובה)', phone)),
+    h('div.acts', h('button.btn.gold', { type: 'submit' }, 'שמירה')));
+}
 
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast('הועתק.'); } catch { const i = h('textarea.sr', { value: t }); document.body.append(i); i.select(); const ok = document.execCommand('copy'); i.remove(); toast(ok ? 'הועתק.' : 'ההעתקה נחסמה. סמנו את הקישור והעתיקו ידנית.', !ok); } }
-const wa = (e, token) => { const p = (e.phone || '').replace(/\D/g, '').replace(/^0/, '972'); return `https://wa.me/${p}?text=${encodeURIComponent(me.message.replaceAll('{names}', pair(e)).replaceAll('{link}', linkOf(token)))}`; };
-const fileName = (e) => `${pair(e)} ${formatDate(e.date)}.png`.replace(/[\\/:*?"<>|&]/g, '').replace(/\s+/g, ' ');
+/** No number on purpose: WhatsApp opens its own contact list. Without names the greeting stays natural. */
+const message = (e, token) => (e.name1 ? me.message.replaceAll('{names}', pair(e)) : me.message.replace(/[ \t]*\{names\}/g, '')).replaceAll('{link}', linkOf(token));
+const wa = (e, token) => `https://wa.me/?text=${encodeURIComponent(message(e, token))}`;
+const fileName = (e) => `${pair(e)} ${formatDate(e.date)}`.trim().concat('.png').replace(/[\\/:*?"<>|&]/g, '').replace(/\s+/g, ' ');
 const save = (href, name) => { const a = h('a', { href, download: name }); document.body.append(a); a.click(); a.remove(); };
 
 async function event(id) {
@@ -72,13 +84,13 @@ async function event(id) {
   shell('events',
     h('button.link', { type: 'button', onclick: () => { location.hash = 'events'; } }, 'חזרה לרשימה'),
     h('div.title', h('h1', h('bdi', pair(e))), h(`span.st.${e.status}`, STATUS[e.status])),
-    h('p.sub', TYPES[e.type], ' · ', h('bdi', { dir: 'ltr' }, formatDate(e.date)), e.notes && h('span', ' · ', e.notes)),
+    e.name1 ? h('p.sub', TYPES[e.type], ' · ', h('bdi', { dir: 'ltr' }, formatDate(e.date))) : h('p.sub', 'שלחו את הקישור. השם והתאריך יתעדכנו כאן כשהלקוח ימלא אותם.'), e.notes && h('p.sub', 'הערה: ', h('bdi', e.notes)),
     h('h2', 'קישור אישי'),
-    d.token ? [h('div.linkbox', linkOf(d.token)), h('div.acts', btn('העתקת הקישור', () => copy(linkOf(d.token)), '.gold'), h('a.btn.ghost', { href: wa(e, d.token), target: '_blank', rel: 'noopener noreferrer' }, 'שליחה בוואטסאפ'),
+    d.token ? [h('div.linkbox', linkOf(d.token)), h('div.acts', btn('העתקת קישור', () => copy(linkOf(d.token)), '.gold'), h('a.btn.ghost', { href: wa(e, d.token), target: '_blank', rel: 'noopener noreferrer' }, 'שיתוף בוואטסאפ'),
       btn('ביטול הקישור', post('own/link', { revoke: true }, ['לבטל את הקישור?', 'הלקוח לא יוכל להיכנס עד שתיצרו קישור חדש. הבחירות שלו נשמרות.'], 'לבטל את הקישור'), '.danger'))]
       : [h('p.empty', 'הקישור מבוטל, והלקוח לא יכול להיכנס.'), btn('יצירת קישור חדש', post('own/link', {}), '.gold')],
-    h('h2', 'הבחירות של הלקוח'),
-    h('div.two', stage ? h('div.look', stage.el) : h('p.empty', 'עוד לא נבחר עיצוב.'), h('div',
+    e.name1 && h('h2', 'הבחירות של הלקוח'),
+    e.name1 && h('div.two', stage ? h('div.look', stage.el) : h('p.empty', 'עוד לא נבחר עיצוב.'), h('div',
       h('div.sum', h('div', h('small', 'שיר'), h('b', h('bdi', songText)), song && song.mode !== 'surprise' && h('span', 'תחילת הקטע: ', h('bdi', { dir: 'ltr' }, mmss(song.start || 0))), song?.link && h('a.link', { href: song.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, 'פתיחת הקישור ששלחו'))),
       design && t && h('div.sum', h('div', h('small', 'עיצוב'), h('b', t.name), h('span', h('bdi', design.text.names)), h('span', h('bdi', design.text.date)), design.text.caption && h('span', h('bdi', design.text.caption)), h('span', `${FONTS[design.font].name} · ${t.palettes.find((p) => p.id === design.palette)?.name}`))),
       e.status === 'awaiting_processing' && h('div.note', h('b', 'הלקוח ביקש שתסירו את הרקע'), 'הורידו את תמונת המקור למטה, הסירו רקע, והעלו כאן PNG שקוף.'),
@@ -92,7 +104,10 @@ async function event(id) {
       !logo.fileId && design && h('p.hint', 'עוד לא הועלה לוגו, ולכן הוא לא מופיע בעיצוב ובקובץ.'))),
     d.pics.length > 0 && [h('h2', 'תמונות שהועלו'), h('div.pics', d.pics.map((p) => h('figure', h('a', { href: `${p.url}&dl=photo`, download: '' }, h('img', { src: p.url, alt: p.kind === 'cut' ? 'תמונה בלי רקע' : 'תמונת מקור', loading: 'lazy' })), p.kind === 'cut' ? 'בלי רקע' : 'מקור')))],
     d.history.length > 0 && [h('h2', 'היסטוריית אישורים'), h('div.rows', d.history.map((x) => h('div.ev', h('b', new Date(x.created_at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })), h('small', x.revoked_at ? 'בוטל' : x.approved_at ? 'אושר סופית' : 'ממתין לאישור'), h('a.link', { href: `${x.url}&dl=${encodeURIComponent(fileName(e))}`, download: fileName(e) }, 'הקובץ'))))],
-    h('details', h('summary', 'עריכת פרטי האירוע'), h('p.hint', 'עיצוב שהלקוח כבר התחיל לא משתנה לבד. את הטקסט שבו משנים בעריכת העיצוב.'), eventForm(e, async (v) => { await call('own/eventUpdate', { body: { id, ...v } }); toast('נשמר.'); await again(); }, 'שמירה')),
+    h('details', h('summary', 'פרטי האירוע והערות פנימיות'), h('p.hint', e.name1 ? 'תיקון כאן מעדכן גם את העיצוב, חוץ מטקסט שהלקוח שינה ידנית וקובץ שכבר אושר.' : 'אין צורך למלא: הלקוח ממלא לבד. אפשר לכתוב כאן הערה כדי לזכור למי שלחתם את הקישור.'), eventForm(e, async (v) => {
+      const r = await call('own/eventUpdate', { body: { id, ...v } });
+      toast(sent && r.event.rev !== e.rev ? 'הפרטים נשמרו. הקובץ שכבר אושר לא השתנה.' : r.kept.length ? 'נשמר. בעיצוב נשאר הטקסט שהלקוח כתב ידנית.' : 'נשמר.'); await again();
+    })),
     h('details', h('summary', 'מחיקת האירוע'), h('p.hint', 'מוחק לצמיתות את האירוע, התמונות והקבצים שלו.'), h('div.acts', btn('מחיקה לצמיתות', async () => { if (!await dialog(`למחוק את ${pair(e)}?`, 'אי אפשר לשחזר אחרי המחיקה.', [['למחוק', true, '.danger'], ['ביטול', false]])) return; await call('own/eventDelete', { body: { id } }); location.hash = 'events'; toast('האירוע נמחק.'); }, '.danger'))));
 }
 
@@ -174,7 +189,7 @@ async function setup() {
     h('h2', 'הלוגו'), h('p.hint', 'PNG עם רקע שקוף. הלקוח רואה אותו ולא יכול להזיז או לשנות.'), h('div.acts', filePick('logo', L.logo.fileId ? 'החלפת לוגו' : 'העלאת לוגו', 'image/png,image/webp', async (f) => { const r = await readPhoto(f, 1600); if (!r.alpha && !await dialog('ללוגו הזה יש רקע', 'בקובץ אין שקיפות, ולכן יופיע מלבן מסביב ללוגו. עדיף PNG שקוף.', [['להשתמש בכל זאת', true], ['ביטול', false]])) return; const png = r.alpha ? r.blob : await new Promise((ok) => r.canvas.toBlob(ok, 'image/png')); const u = await call('own/image', { raw: png }); await put({ logo: { ...logo, fileId: u.id } }); await setup(); })),
     logo.fileId && [range('גודל', 'w', 60, 700), range('ימין-שמאל', 'x', 60, 1020), range('גובה במסך', 'y', 60, 1860)],
     h('h2', 'סרטון הדגמה'), h('p.hint', 'MP4 אנכי (9:16) בלי לוגו ובלי כיתוב, עד 60MB. עדיף 5–15 שניות.'), h('div.acts', filePick('demo', L.demo ? 'החלפת הסרטון' : 'העלאת סרטון', '.mp4,video/mp4', async (f, p) => { await checkVideo(f); const r = await sendMedia('demo', f, p); await put({ demo: { fileId: r.id } }); await setup(); }), L.demo && btn('הסרה', async () => { await put({ demo: { fileId: null } }); await setup(); })),
-    h('h2', 'ההודעה ללקוח בוואטסאפ'), h('label.field', '{names} מוחלף בשמות, {link} מוחלף בקישור', text), h('div.acts', btn('שמירת ההודעה', async () => { await put({ message: text.value }); me.message = text.value; }, '.gold')))));
+    h('h2', 'ההודעה ללקוח בוואטסאפ'), h('label.field', '{link} מוחלף בקישור. {names} מוחלף בשמות, ואם הלקוח עוד לא מילא אותם הוא פשוט לא מופיע.', text), h('div.acts', btn('שמירת ההודעה', async () => { await put({ message: text.value }); me.message = text.value; }, '.gold')))));
   show();
 }
 function checkVideo(f) { return new Promise((ok, no) => { const v = h('video', { preload: 'metadata' }), u = URL.createObjectURL(f); v.muted = true; v.onloadedmetadata = () => { URL.revokeObjectURL(u); Math.abs(v.videoWidth / v.videoHeight - 9 / 16) < 0.02 ? ok() : no(new Error(`הסרטון צריך להיות אנכי ביחס 9:16. הקובץ הזה הוא ${v.videoWidth}×${v.videoHeight}.`)); }; v.onerror = () => no(new Error('הדפדפן לא מצליח לנגן את הסרטון. צריך MP4 בקידוד H.264.')); v.src = u; }); }
@@ -182,7 +197,7 @@ function checkVideo(f) { return new Promise((ok, no) => { const v = h('video', {
 /* ---------- routing ---------- */
 async function route() {
   const x = location.hash.slice(1); scrollTo(0, 0);
-  try { await (x.startsWith('event=') ? event(x.slice(6)) : ({ new: newEvent, songs, templates, settings: setup }[x] || events)()); } catch (e) { if (e.code === 'login') login(); else toast(msg(e), true); }
+  try { await (x.startsWith('event=') ? event(x.slice(6)) : ({ songs, templates, settings: setup }[x] || events)()); } catch (e) { if (e.code === 'login') login(); else toast(msg(e), true); }
 }
 let on = false;
 async function boot() {
