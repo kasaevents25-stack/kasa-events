@@ -1,0 +1,277 @@
+// One renderer for everything: thumbnails, the live preview and the exported PNG.
+// It always draws on a 1080x1920 canvas; the preview is the same canvas scaled by CSS,
+// so what the customer sees and what is exported are the same pixels.
+export const W = 1080, H = 1920;
+export const FONTS = {
+  classic: { name: 'קלאסי', scale: 1, lh: 1.02 },
+  elegant: { name: 'מלכותי', scale: 0.84, lh: 1.12 },
+  script: { name: 'כתב יד', scale: 1.06, lh: 1.05 },
+  clean: { name: 'נקי', scale: 0.84, lh: 1.14 },
+  soft: { name: 'עגול', scale: 0.84, lh: 1.14 },
+};
+const SAMPLE = 'אבגשלAbgS&31.12.2026';
+export const canvas = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const HEB = /[\u0590-\u05ff]/;
+const dirOf = (s) => { const m = s.match(/[A-Za-z\u00c0-\u024f\u0590-\u05ff]/); return m && HEB.test(m[0]) ? 'rtl' : 'ltr'; };
+
+export async function loadFont(id) {
+  const f = `60px "Design ${id}"`;
+  const got = await document.fonts.load(f, SAMPLE);
+  if (!got.length || !document.fonts.check(f, SAMPLE)) throw new Error('font');
+}
+const images = new Map();
+export function loadImage(url) {
+  if (!images.has(url)) {
+    images.set(url, new Promise((ok, no) => {
+      const i = new Image();
+      i.onload = () => (i.decode ? i.decode().then(() => ok(i), () => ok(i)) : ok(i));
+      i.onerror = () => { images.delete(url); no(new Error('image')); };
+      i.src = url;
+    }));
+  }
+  return images.get(url);
+}
+
+/* ---------- names and dates ---------- */
+export function joinNames(a, b) { return !b ? a : HEB.test(a + b) ? `${a} ו${b}` : `${a} & ${b}`; }
+export function toInitials(names) {
+  const t = names.trim();
+  let p = t.split(/\s*(?:&|\+|\/|\band\b)\s*/i).filter(Boolean);
+  if (p.length < 2) { const m = t.match(/^(.+?)\s+ו-?(\S.*)$/); if (m) p = [m[1], m[2]]; }
+  const c = (s) => [...s.trim()][0]?.toUpperCase() || '';
+  return p.length >= 2 ? `${c(p[0])} & ${c(p[1])}` : c(t);
+}
+export const formatDate = (iso) => iso.split('-').reverse().join('.');
+
+/* ---------- ornaments (drawn, so they stay sharp and recolour with the palette) ---------- */
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const mix = (hex, k) => { const n = parseInt(hex.slice(1), 16); const to = k > 0 ? 255 : 0, a = Math.abs(k); return `rgb(${[16, 8, 0].map((s) => { const v = (n >> s) & 255; return Math.round(v + (to - v) * a); }).join()})`; };
+const cache = new Map();
+function cached(key, draw) {
+  if (!cache.has(key)) { if (cache.size > 24) cache.delete(cache.keys().next().value); const c = canvas(); draw(c.getContext('2d')); cache.set(key, c); }
+  return cache.get(key);
+}
+function dust(x, o, color) {
+  const r = rng(7), R = o.size / 2;
+  for (let i = 0; i < 5200; i++) {
+    const a = r() * Math.PI * 2, g = (r() + r() + r() - 1.5) / 1.5;
+    const wide = i % 5 === 0;
+    const d = R + g * (wide ? 46 : 17) * (o.size / 450);
+    const s = wide ? 0.7 + r() * 1.5 : 1 + r() * 2.1;
+    x.globalAlpha = (wide ? 0.35 : 0.65) + r() * 0.35;
+    x.fillStyle = mix(color, r() * 0.75 - 0.25);
+    x.beginPath(); x.arc(o.x + Math.cos(a) * d, o.y + Math.sin(a) * d, s, 0, 7); x.fill();
+  }
+  x.globalAlpha = 1;
+}
+function leaf(x, px, py, a, len, w) {
+  x.save(); x.translate(px, py); x.rotate(a);
+  x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(len * 0.25, -w, len * 0.75, -w * 0.8, len, 0); x.bezierCurveTo(len * 0.7, w * 0.55, len * 0.25, w * 0.6, 0, 0); x.fill(); x.restore();
+}
+function leaves(x, o, color) {
+  const R = o.size / 2, k = o.size / 450;
+  x.strokeStyle = x.fillStyle = color; x.lineCap = 'round';
+  x.lineWidth = 2.6 * k; x.beginPath(); x.arc(o.x, o.y, R, 0, 7); x.stroke();
+  for (const [from, dir] of [[Math.PI * 0.62, 1], [-Math.PI * 0.38, 1]]) {
+    for (let i = 0; i < 12; i++) {
+      const a = from + dir * i * 0.118, size = (34 + 20 * Math.sin((i / 11) * Math.PI)) * k;
+      const px = o.x + Math.cos(a) * R, py = o.y + Math.sin(a) * R, t = a + (dir * Math.PI) / 2;
+      leaf(x, px, py, t - 0.75, size, size * 0.3);
+      if (i % 2 === 0) leaf(x, px, py, t + 0.8, size * 0.82, size * 0.27);
+    }
+    const e = from + dir * 12 * 0.118; leaf(x, o.x + Math.cos(e) * R, o.y + Math.sin(e) * R, e + Math.PI / 2, 40 * k, 10 * k);
+  }
+}
+function border(x, o, color) {
+  const w = o.size, h = H - (W - o.size), l = (W - w) / 2, t = (H - h) / 2, c = 74;
+  x.strokeStyle = color;
+  const line = (inset, lw) => {
+    const a = l + inset, b = t + inset, e = l + w - inset, f = t + h - inset;
+    x.lineWidth = lw; x.beginPath();
+    x.moveTo(a + c, b); x.lineTo(e - c, b); x.arcTo(e - c, b + c, e, b + c, c); x.lineTo(e, f - c); x.arcTo(e - c, f - c, e - c, f, c);
+    x.lineTo(a + c, f); x.arcTo(a + c, f - c, a, f - c, c); x.lineTo(a, b + c); x.arcTo(a + c, b + c, a + c, b, c); x.closePath(); x.stroke();
+  };
+  line(0, 4); line(16, 1.6);
+}
+function rings(x, cx, cy, size, color) {
+  const r = size * 0.3, off = size * 0.19, lw = size * 0.052;
+  const ring = (sx, a, b) => {
+    x.save(); x.translate(cx + sx * off, cy); x.rotate(sx * 0.22);
+    const g = x.createLinearGradient(-r, -r, r, r);
+    [[0, 0.35], [0.35, -0.12], [0.6, 0.45], [1, -0.28]].forEach(([p, k]) => g.addColorStop(p, mix(color, k)));
+    x.strokeStyle = g; x.lineWidth = lw; x.beginPath(); x.ellipse(0, 0, r, r * 0.84, 0, a, b); x.stroke(); x.restore();
+  };
+  ring(-1, 0, 7); ring(1, 0, 7); ring(-1, -1.15, 0.25);
+}
+
+/* ---------- photo ---------- */
+/** Where the photo sits. shift/scale come from the customer, as fractions of the box. */
+export function photoRect(img, box, p, cut) {
+  const fit = cut ? Math.min(box.w / img.width, box.h / img.height) : Math.max(box.w / img.width, box.h / img.height);
+  const w = img.width * fit * p.s, h = img.height * fit * p.s;
+  return { x: box.x + (box.w - w) / 2 + p.x * box.w, y: (cut ? box.y + box.h - h : box.y + (box.h - h) / 2) + p.y * box.h, w, h };
+}
+function drawPhoto(ctx, img, box, p, cut, accent) {
+  const pad = 2, c = canvas(box.w + pad * 2, box.h + pad * 2), x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  const r = photoRect(img, box, p, cut);
+  x.drawImage(img, r.x - box.x + pad, r.y - box.y + pad, r.w, r.h);
+  x.globalCompositeOperation = 'destination-in';
+  if (box.shape === 'circle') { x.beginPath(); x.arc(c.width / 2, c.height / 2, Math.min(box.w, box.h) / 2 - 5, 0, 7); x.fill(); }
+  else {
+    // Edges are softened where the photo actually ends, also after it was moved.
+    const l = Math.max(pad, r.x - box.x + pad), t = Math.max(pad, r.y - box.y + pad), e = Math.min(c.width - pad, r.x + r.w - box.x + pad), f = Math.min(c.height - pad, r.y + r.h - box.y + pad);
+    const fade = (x0, y0, x1, y1, a, b) => { const g = x.createLinearGradient(x0, y0, x1, y1); a && (g.addColorStop(0, 'transparent'), g.addColorStop(a, '#000')); b && (g.addColorStop(1 - b, '#000'), g.addColorStop(1, 'transparent')); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); };
+    // A cut-out only melts into the caption below. A full photo is softened on every side.
+    if (cut) { fade(l, 0, e, 0, 0.06, 0.06); fade(0, t, 0, f, 0.01, 0.3); }
+    else { fade(l, 0, e, 0, 0.16, 0.16); fade(0, t, 0, f, 0.13, 0.3); }
+  }
+  ctx.drawImage(c, box.x - pad, box.y - pad);
+  if (box.shape === 'circle') {
+    const R = Math.min(box.w, box.h) / 2, cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    ctx.strokeStyle = accent; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, R - 3, 0, 7); ctx.stroke();
+    ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(cx, cy, R + 9, 0, 7); ctx.stroke();
+  }
+}
+
+/* ---------- text ---------- */
+function width(ctx, s) { const m = ctx.measureText(s); return Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight); }
+function wrap(ctx, s, max, lines) {
+  const words = s.split(/\s+/);
+  if (width(ctx, s) <= max) return [s];
+  if (lines < 2 || words.length < 2) return null;
+  // Most balanced split into two lines
+  let best = null;
+  for (let i = 1; i < words.length; i++) {
+    if (words[i - 1] === '&' && i < words.length) continue; // keep & with the second name
+    const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
+    const m = Math.max(width(ctx, a), width(ctx, b));
+    if (m <= max && (!best || m < best.m)) best = { m, l: [a, b] };
+  }
+  return best?.l || null;
+}
+function splitNames(s) {
+  let m = s.match(/^(.+?)\s*&\s*(.+)$/); if (m) return [m[1], `& ${m[2]}`];
+  m = s.match(/^(.+?)\s+(ו\S.*)$/); return m ? [m[1], m[2]] : null;
+}
+function fit(ctx, s, item, max, font, k) {
+  const f = FONTS[font], set = (z) => { ctx.font = `${z}px "Design ${font}"`; };
+  ctx.direction = dirOf(s);
+  const full = item.size * f.scale * k;
+  const forced = item.split && splitNames(s);
+  const done = (z, lines) => ({ lines, size: z, dir: ctx.direction, lh: z * f.lh });
+  // One line while it stays close to full size, then two lines, then smaller. Text is never cut.
+  if (!forced) for (let z = full; z >= full * (item.lines > 1 ? 0.74 : 0.12); z *= 0.97) { set(z); if (width(ctx, s) <= max) return done(z, [s]); }
+  for (let z = full; z >= 8; z *= 0.97) {
+    set(z);
+    const l = forced ? (forced.every((t) => width(ctx, t) <= max) ? forced : null) : wrap(ctx, s, max, item.lines);
+    if (l) return done(z, l);
+  }
+  set(8); return done(8, [s]);
+}
+const GAP = { names: 14, initials: 8, date: 16, caption: 14, rings: 10 };
+function layout(ctx, a, d) {
+  let k = 1, rows, total;
+  for (let n = 0; n < 40; n++, k *= 0.95) {
+    rows = []; total = 0;
+    for (const it of a.items) {
+      if (it.role === 'rings') { rows.push({ it, h: it.size * 0.58 * k, size: it.size * k }); } else {
+        const s = (d.text[it.role] || '').trim();
+        if (!s) continue;
+        const room = it.role === 'date' && it.rule ? a.w - 200 : a.w;
+        const t = fit(ctx, s, it, room, d.font, k);
+        rows.push({ it, h: t.lh * t.lines.length, ...t });
+      }
+    }
+    rows.forEach((r, i) => { r.gap = i ? GAP[r.it.role] * k + (r.it.rule ? 6 : 0) : 0; total += r.h + r.gap; });
+    if (total <= a.h) break;
+  }
+  return { rows, total };
+}
+function drawText(ctx, a, d, pal, out) {
+  const { rows, total } = layout(ctx, a, d);
+  let y = a.anchor === 'bottom' ? a.y - total : a.y - total / 2;
+  for (const r of rows) {
+    y += r.gap;
+    if (r.it.role === 'rings') { rings(ctx, a.x, y + r.h / 2, r.size, pal.accent === '#FFFFFF' ? '#E9E9E9' : pal.accent); y += r.h; continue; }
+    ctx.font = `${r.size}px "Design ${d.font}"`; ctx.direction = r.dir; ctx.textAlign = a.align; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = pal.text;
+    ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 1;
+    r.lines.forEach((l, i) => {
+      const by = y + r.lh * i + r.lh * 0.78;
+      ctx.fillText(l, a.x, by);
+      const m = ctx.measureText(l);
+      out.push({ role: r.it.role, l: a.x - m.actualBoundingBoxLeft, r: a.x + m.actualBoundingBoxRight, t: by - m.actualBoundingBoxAscent, b: by + m.actualBoundingBoxDescent, size: r.size });
+    });
+    if (r.it.rule && a.align === 'center') {
+      const half = width(ctx, r.lines[0]) / 2 + 26, cy = y + r.lh * 0.5, len = Math.min(96, a.w / 2 - half);
+      ctx.strokeStyle = pal.accent; ctx.lineWidth = 2.5; ctx.beginPath();
+      if (len > 12) { ctx.moveTo(a.x - half, cy); ctx.lineTo(a.x - half - len, cy); ctx.moveTo(a.x + half, cy); ctx.lineTo(a.x + half + len, cy); ctx.stroke(); }
+    }
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    y += r.h;
+  }
+}
+
+/* ---------- whole design ---------- */
+export const pick = (t, d) => ({ arr: t.arrangements.find((a) => a.id === d.arrangement) || t.arrangements[0], pal: t.palettes.find((p) => p.id === d.palette) || t.palettes[0] });
+export const photoBox = (t, d) => pick(t, d).arr.photo || t.photo;
+export const photoId = (p) => (p ? (p.useCut && p.cut ? p.cut : p.source || p.cut) : null);
+
+/** Loads everything the design needs. Throws if something is missing, so a half-loaded file is never exported. */
+export async function prepare(t, d, logo, url) {
+  const res = { photo: null, asset: null, logo: null };
+  const get = async (id) => { const u = url(id); if (!u) throw new Error('image'); return loadImage(u); };
+  const jobs = [loadFont(d.font)];
+  if (t.photo && photoId(d.photo)) jobs.push(get(photoId(d.photo)).then((i) => { res.photo = i; }));
+  if (t.asset?.fileId) jobs.push(get(t.asset.fileId).then((i) => { res.asset = i; }));
+  if (logo?.fileId) jobs.push(get(logo.fileId).then((i) => { res.logo = i; }));
+  await Promise.all(jobs);
+  return res;
+}
+/** Draws on a cleared 1080x1920 context and returns the boxes of every text line (used for checks). */
+export function draw(ctx, t, d, logo, res, opt = {}) {
+  const out = [];
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high';
+  const { arr, pal } = pick(t, d), box = photoBox(t, d), o = t.ornament;
+  const asset = () => { const a = t.asset, s = Math.min(a.w / res.asset.width, a.h / res.asset.height), w = res.asset.width * s, h = res.asset.height * s; ctx.drawImage(res.asset, a.x + (a.w - w) / 2, a.y + (a.h - h) / 2, w, h); };
+  if (res.asset && !t.asset.above) asset();
+  if (box) {
+    if (res.photo) drawPhoto(ctx, res.photo, box, d.photo, d.photo.useCut && !!d.photo.cut, pal.accent);
+    else if (opt.placeholder) placeholder(ctx, box, pal);
+  }
+  if (o) {
+    const f = { dust, leaves, border }[o.kind];
+    if (f) ctx.drawImage(cached(JSON.stringify([o, pal.accent]), (x) => f(x, o, pal.accent)), 0, 0);
+  }
+  if (res.asset && t.asset.above) asset();
+  drawText(ctx, arr, d, pal, out);
+  if (arr.below) drawText(ctx, { h: 60, anchor: 'middle', align: 'center', x: arr.below.x, y: arr.below.y, w: arr.below.w, items: [{ ...arr.below.item, lines: 1 }] }, d, pal, out);
+  if (res.logo) { const w = logo.w, h = (w * res.logo.height) / res.logo.width; ctx.drawImage(res.logo, logo.x - w / 2, logo.y - h / 2, w, h); }
+  return out;
+}
+function placeholder(ctx, b, pal) {
+  const cx = b.x + b.w / 2, s = Math.min(b.w, b.h);
+  ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = mix(pal.accent, -0.35);
+  const person = (x, y, k) => { ctx.beginPath(); ctx.arc(x, y, s * 0.13 * k, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(x, y + s * 0.42 * k, s * 0.23 * k, s * 0.26 * k, 0, Math.PI, 0); ctx.fill(); };
+  ctx.beginPath(); b.shape === 'circle' ? ctx.arc(cx, b.y + b.h / 2, s / 2 - 5, 0, 7) : ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
+  const top = b.y + b.h - s * 0.62; person(cx - s * 0.17, top + s * 0.06, 0.92); person(cx + s * 0.16, top - s * 0.04, 1);
+  ctx.restore();
+  if (b.shape === 'circle') { ctx.strokeStyle = pal.accent; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, b.y + b.h / 2, s / 2 - 3, 0, 7); ctx.stroke(); }
+}
+export async function exportPng(t, d, logo, url) {
+  const res = await prepare(t, d, logo, url);
+  const c = canvas();
+  draw(c.getContext('2d'), t, d, logo, res);
+  const b = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+  if (!b) throw new Error('export');
+  return b;
+}
+export function defaults(t, ev, keep) {
+  const names = keep?.text.names ?? joinNames(ev.name1, ev.name2);
+  return {
+    templateId: t.id, font: t.fonts.includes(keep?.font) ? keep.font : t.font, palette: t.palettes.some((p) => p.id === keep?.palette) ? keep.palette : t.palette,
+    arrangement: t.arrangements[0].id, photo: keep?.photo || null,
+    text: keep?.text || { names, initials: toInitials(names), date: formatDate(ev.date), caption: '' },
+  };
+}

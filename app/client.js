@@ -1,0 +1,303 @@
+import { h, fill, icon, api, ApiError, ERR, dialog, toast, mmss, parseTime, player, readPhoto } from './ui.js';
+import { FONTS, defaults, photoBox, photoId, photoRect, exportPng, formatDate, toInitials, loadImage, W } from './render.js';
+import { createStage, thumb } from './stage.js';
+
+const root = document.getElementById('app');
+const hash = new URLSearchParams(location.hash.slice(1));
+const ownerOf = hash.get('admin');
+const key = ownerOf ? '' : location.hash.slice(1);
+const call = api(ownerOf ? { 'x-event-id': ownerOf } : { 'x-event-key': key });
+
+let S, state, step, filter = 'all', past = [], lastKey = '', lastAt = 0;
+const url = (id) => S.files[id];
+const tpl = () => S.templates.find((t) => t.id === state.design?.templateId);
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const locked = () => ['submitted', 'approved'].includes(S.event.status);
+
+/* ---------- saving ---------- */
+let dirty = false, busy = null, timer, retry = 0, failed = false;
+const saveEl = h('p.save', { role: 'status', 'aria-live': 'polite' });
+function paintSave(t, cls = '') { saveEl.textContent = t; saveEl.className = `save ${cls}`; }
+function changed() { dirty = true; paintSave('שומר…'); clearTimeout(timer); timer = setTimeout(() => flush().catch(() => {}), 900); }
+async function flush() {
+  clearTimeout(timer);
+  while (busy) await busy.catch(() => {});
+  if (!dirty) return;
+  dirty = false;
+  busy = call('ev/save', { body: { rev: S.event.rev, state } });
+  try {
+    const r = await busy; S.event.rev = r.rev; S.event.status = r.status; retry = 0; failed = false;
+    if (!dirty) paintSave('נשמר', 'ok');
+  } catch (e) {
+    if (e.code === 'stale' || e.code === 'locked') { paintSave(''); await reload(e.message); throw e; }
+    dirty = true; failed = true;
+    paintSave(e.code === 'offline' ? 'אין חיבור. השינויים עוד לא נשמרו' : 'השמירה נכשלה. מנסים שוב', 'bad');
+    timer = setTimeout(() => flush().catch(() => {}), Math.min(30000, 2000 * 2 ** retry++));
+    throw e;
+  } finally { busy = null; }
+}
+addEventListener('online', () => failed && flush().catch(() => {}));
+addEventListener('pagehide', () => { if (dirty && !busy) { call('ev/save', { body: { rev: S.event.rev, state }, keepalive: true }).then((r) => { S.event.rev = r.rev; }).catch(() => { dirty = true; }); dirty = false; } });
+addEventListener('pageshow', (e) => { if (e.persisted) reload(); });
+async function reload(msg) { S = await call('ev/get'); adopt(); render(); if (msg) toast(msg); }
+function adopt() {
+  state = { step: 'song', song: null, design: null, ...S.event.state }; past = []; dirty = false;
+  if (state.design && !tpl() && !locked()) state.design = null;
+  step = locked() ? 'done' : state.step === 'edit' && !state.design ? 'design' : state.step;
+}
+
+/* ---------- frame of every screen ---------- */
+const STEPS = [['song', 'שיר'], ['design', 'עיצוב'], ['review', 'אישור']];
+function go(s) { player.stop(); step = s; if (state.step !== s) { state.step = s; changed(); } render(); scrollTo(0, 0); root.querySelector('h1')?.focus({ preventScroll: true }); }
+function logoEl() { return S.logo.fileId ? h('img.brand-img', { src: url(S.logo.fileId), alt: 'Kasa Events' }) : h('span.brand', { dir: 'ltr' }, 'Kasa ', h('b', 'Events')); }
+function shell(kicker, title, sub, content, foot) {
+  const e = S.event, cur = step === 'edit' ? 'design' : step;
+  root.className = `wrap s-${step}`;
+  fill(root,
+    h('header.top', h('p.who', h('bdi', e.name2 ? `${e.name1} ${/[֐-׿]/.test(e.name1 + e.name2) ? 'ו' : '& '}${e.name2}` : e.name1), h('span', ' · '), h('bdi', { dir: 'ltr' }, formatDate(e.date))), logoEl()),
+    step !== 'done' && h('nav.steps', { 'aria-label': 'שלבים' }, STEPS.map(([id, name]) => h('button', { type: 'button', 'aria-current': id === cur ? 'step' : null, onclick: () => tryGo(id) }, name))),
+    ownerOf && h('p.owner', 'צפייה בתור מנהל. השינויים נשמרים באירוע של הלקוח.'),
+    h('main', h('div.head', h('div', h('p.kicker', kicker), h('h1', { tabindex: '-1' }, title), sub && h('p.sub', sub)), step !== 'done' && saveEl), content),
+    foot && h('div.foot', h('div.foot-in', foot)));
+}
+function tryGo(id) {
+  if (id === 'review' && !state.design) { toast('קודם בוחרים עיצוב.'); return go('design'); }
+  go(id);
+}
+const cta = (label, fn, arrow) => h('button.btn.gold', { type: 'button', onclick: fn }, label, arrow && icon('next'));
+
+/* ---------- step 1: song ---------- */
+function timeField(get, set, name, songId, src) {
+  const inp = h('input', { type: 'text', inputmode: 'numeric', dir: 'ltr', maxlength: 5, value: mmss(get()), 'aria-label': `תחילת הקטע${name ? ` בשיר ${name}` : ''}, דקות ושניות`, onfocus: (e) => e.target.select(), onchange: (e) => { let v = e.target.value.trim(); if (/^\d{3,4}$/.test(v)) v = `${v.slice(0, -2)}:${v.slice(-2)}`; const t = parseTime(v); if (t == null) toast('כתבו זמן בדקות ושניות, למשל 00:42', true); else set(t); e.target.value = mmss(get()); } });
+  const bump = (n) => () => { set(Math.max(0, get() + n)); inp.value = mmss(get()); };
+  return h('div.time', h('div.time-l', h('span', 'תחילת הקטע'), src && h('button.link', { type: 'button', onclick: () => { if (player.id !== songId || !player.el.currentTime) return toast('השמיעו את השיר ולחצו כשמגיעים לרגע הנכון.'); set(Math.floor(player.el.currentTime)); inp.value = mmss(get()); toast(`הקטע יתחיל ב-${mmss(get())}`); } }, 'לקבוע לפי הנגינה')),
+    h('div.stepper', { dir: 'ltr' }, h('button', { type: 'button', 'aria-label': 'חמש שניות אחורה', onclick: bump(-5) }, '−'), inp, h('button', { type: 'button', 'aria-label': 'חמש שניות קדימה', onclick: bump(5) }, '+')));
+}
+function songStep() {
+  const song = () => state.song || {};
+  const body = h('div.songs');
+  const set = (s) => { state.song = s; changed(); paint(); };
+  function row(s) {
+    const on = song().mode === 'list' && song().songId === s.id, id = `s-${s.id}`;
+    return h(`li.song${on ? '.on' : ''}`,
+      h('div.song-row',
+        h('label', { for: id }, h('input', { type: 'radio', name: 'song', id, checked: on, onchange: () => set({ mode: 'list', songId: s.id, start: 0 }) }), h('span.dot', icon('check')), h('span.song-t', h('bdi', s.title), s.artist && h('small', h('bdi', s.artist)))),
+        s.audio ? player.button(s.id, s.title, s.audio, () => (song().songId === s.id && player.id !== s.id ? song().start : null)) : h('span.noaudio', 'אין השמעה')),
+      on && timeField(() => song().start || 0, (v) => { state.song.start = v; changed(); }, s.title, s.id, s.audio));
+  }
+  function paint() {
+    const focus = document.activeElement?.id;
+    const rec = S.songs.filter((s) => s.recommended), rest = S.songs.filter((s) => !s.recommended), o = song();
+    const field = (k, label, attrs) => h('label.field', h('span', label), h('input', { dir: 'auto', value: o[k] || '', oninput: (e) => { state.song[k] = e.target.value; changed(); }, ...attrs }));
+    body.replaceChildren(...[
+      rec.length && h('section', h('h2', 'המלצות מהסרטונים שלנו'), h('ul.list', rec.map(row))),
+      rest.length && h('section', h('h2', rec.length ? 'עוד שירים' : 'השירים שלנו'), h('ul.list', rest.map(row))),
+      !S.songs.length && h('p.empty', 'רשימת השירים עוד בהכנה. אפשר לכתוב לנו איזה שיר תרצו, או להשאיר לנו לבחור.'),
+      h('section', h('ul.list',
+        h(`li.song${o.mode === 'other' ? '.on' : ''}`, h('div.song-row', h('label', { for: 's-other' }, h('input', { type: 'radio', name: 'song', id: 's-other', checked: o.mode === 'other', onchange: () => set({ mode: 'other', title: '', artist: '', link: '', start: 0 }) }), h('span.dot', icon('check')), h('span.song-t', 'שיר אחר'))),
+          o.mode === 'other' && h('div.other', field('title', 'שם השיר', { maxlength: 120 }), field('artist', 'אמן', { maxlength: 120 }),
+            field('link', 'קישור לשיר (לא חובה)', { type: 'url', inputmode: 'url', dir: 'ltr', placeholder: 'https://', maxlength: 500, autocapitalize: 'off' }), h('p.hint', 'הקישור עוזר לנו לזהות את השיר. הוא לא מושמע כאן.'),
+            timeField(() => song().start || 0, (v) => { state.song.start = v; changed(); }))),
+        h(`li.song${o.mode === 'surprise' ? '.on' : ''}`, h('div.song-row', h('label', { for: 's-sur' }, h('input', { type: 'radio', name: 'song', id: 's-sur', checked: o.mode === 'surprise', onchange: () => set({ mode: 'surprise' }) }), h('span.dot', icon('check')), h('span.song-t', 'נשמח שתבחרו עבורנו')))))),
+    ].filter(Boolean));
+    if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
+  }
+  shell('01 / מוזיקה', 'איזה שיר ילווה אתכם?', 'השיר שיתנגן בסרטונים של האורחים', body, cta('המשך לעיצוב', () => { if (!songOk()) return toast(song().mode === 'other' ? 'כתבו שם של שיר או הדביקו קישור.' : 'בחרו שיר, או השאירו לנו לבחור.'); go('design'); }, true));
+  paint();
+}
+function songOk() { const s = state.song; return !!s && (s.mode === 'surprise' || (s.mode === 'list' && S.songs.some((x) => x.id === s.songId)) || (s.mode === 'other' && !!(s.title?.trim() || /^https?:\/\/\S+\.\S+/i.test(s.link || '')))); }
+
+/* ---------- step 2: choosing a design ---------- */
+function designStep() {
+  const grid = h('div.grid'), tabs = h('div.tabs', { role: 'group', 'aria-label': 'סינון עיצובים' });
+  const thumbs = new Map();
+  const open = () => { if (!state.design) return toast('בחרו עיצוב כדי להמשיך.'); go('edit'); };
+  function paint() {
+    tabs.replaceChildren(...[['all', 'הכל'], ['photo', 'עם תמונה'], ['frame', 'מסגרות']].map(([id, n]) => h('button', { type: 'button', 'aria-pressed': String(filter === id), onclick: () => { filter = id; paint(); } }, n)));
+    grid.replaceChildren(...S.templates.filter((t) => filter === 'all' || (filter === 'photo' ? !!t.photo : !t.photo)).map((t) => {
+      const on = state.design?.templateId === t.id;
+      if (!thumbs.has(t.id)) thumbs.set(t.id, thumb(t, defaults(t, S.event, state.design && { ...state.design, font: t.font, palette: t.palette }), S.logo, url));
+      return h(`button.card${on ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(on), onclick: () => { if (!on) { state.design = defaults(t, S.event, state.design); past = []; changed(); paint(); } } }, h('span.pic', thumbs.get(t.id), on && h('span.dot.in', icon('check'))), h('span.cap', t.name));
+    }));
+  }
+  shell('02 / עיצוב', 'הסגנון שלכם', 'כך ייראו השמות והתאריך על הסרטונים', [tabs, grid], cta('התאמה אישית', open, true));
+  paint();
+}
+
+/* ---------- step 2b: editing ---------- */
+let panel = 'text';
+function record(k) { const now = Date.now(); if (k !== lastKey || now - lastAt > 1200) { past.push(clone(state.design)); if (past.length > 60) past.shift(); } lastKey = k; lastAt = now; }
+function editStep() {
+  const t = tpl(); if (!t) return go('design');
+  const stage = createStage({ demo: url(S.demo), logo: S.logo, url });
+  const controls = h('div.controls'), tabs = h('div.tabs', { role: 'group', 'aria-label': 'מה לערוך' });
+  const undo = h('button.tool', { type: 'button', onclick: () => { if (past.length) { state.design = past.pop(); lastKey = ''; after(); paint(); } } }, icon('undo'), 'ביטול');
+  const reset = h('button.tool', { type: 'button', onclick: async () => { if (await dialog('לאפס את העיצוב?', 'השמות, הצבע, הגופן ומיקום התמונה יחזרו למצב ההתחלתי. התמונה שהעליתם תישאר.', [['לאפס', true, '.gold'], ['ביטול', false]])) { record('reset'); const p = state.design.photo; state.design = defaults(t, S.event); state.design.photo = p && { ...p, x: 0, y: 0, s: 1 }; after(); paint(); } } }, 'איפוס');
+  const after = () => { changed(); stage.update(t, state.design); undo.disabled = !past.length; };
+  const edit = (k, fn) => { record(k); fn(state.design); after(); };
+
+  function text() {
+    const d = state.design, roles = new Set((t.arrangements.find((a) => a.id === d.arrangement) || t.arrangements[0]).items.map((i) => i.role));
+    const f = (k, label, max, extra) => h('label.field', h('span', label), h('input', { type: 'text', dir: 'auto', maxlength: max, value: d.text[k], autocomplete: 'off', oninput: (e) => edit(`t-${k}`, (x) => { const auto = k === 'names' && x.text.initials === toInitials(x.text.names); x.text[k] = e.target.value; if (auto) x.text.initials = toInitials(e.target.value); }), ...extra }));
+    return [
+      roles.has('initials') ? f('initials', 'ראשי תיבות', 12) : f('names', 'שמות', 80), f('date', 'תאריך', 40), f('caption', 'כיתוב קצר (לא חובה)', 90, { placeholder: 'למשל: מתחתנים' }),
+      t.arrangements.length > 1 && h('fieldset.opts', h('legend', 'סידור'), t.arrangements.map((a) => h('button.chip', { type: 'button', 'aria-pressed': String(a.id === d.arrangement), onclick: () => { edit('arr', (x) => { x.arrangement = a.id; }); paint(); } }, a.name))),
+    ];
+  }
+  function style() {
+    const d = state.design;
+    return [
+      h('fieldset.opts', h('legend', 'צבע'), t.palettes.map((p) => { const a = h('span.sw'); a.style.background = p.text === p.accent ? p.text : `linear-gradient(135deg, ${p.text} 50%, ${p.accent} 50%)`; return h('button.swatch', { type: 'button', 'aria-pressed': String(p.id === d.palette), onclick: () => { edit('pal', (x) => { x.palette = p.id; }); paint(); } }, a, h('small', p.name)); })),
+      h('fieldset.opts', h('legend', 'גופן'), t.fonts.map((f) => h(`button.chip.f-${f}`, { type: 'button', 'aria-pressed': String(f === d.font), onclick: () => { edit('font', (x) => { x.font = f; }); paint(); } }, FONTS[f].name))),
+    ];
+  }
+  function photo() {
+    const d = state.design, p = d.photo;
+    if (!t.photo) return [h('p.empty', 'בעיצוב הזה אין תמונה. אפשר לבחור עיצוב אחר עם תמונה.'), h('button.btn.ghost', { type: 'button', onclick: () => { filter = 'photo'; go('design'); } }, 'לעיצובים עם תמונה')];
+    const input = h('input.sr', { type: 'file', accept: 'image/jpeg,image/png,image/webp', id: 'pic', onchange: (e) => e.target.files[0] && upload(e.target.files[0], e.target) });
+    const pick = h('label.btn.ghost', { for: 'pic' }, icon('image'), p ? 'החלפת תמונה' : 'העלאת תמונה מהטלפון');
+    if (!p) return [input, pick, h('p.hint', 'הכי יפה בתמונה חדה שרואים בה את הפנים, עם רווח סביב הראש.')];
+    const slider = h('input', { type: 'range', min: 50, max: 400, value: p.s * 100, 'aria-label': 'גודל התמונה', oninput: (e) => edit('zoom', (x) => { x.photo.s = e.target.value / 100; }) });
+    stage.slider = slider;
+    const wait = S.event.status === 'awaiting_processing';
+    return [
+      h('p.hint', 'גררו את התמונה בתצוגה כדי להזיז. שתי אצבעות מגדילות ומקטינות.'),
+      h('label.field.zoom', h('span', 'גודל'), slider),
+      wait ? h('div.note', h('b', 'התמונה ממתינה לעיבוד אצלנו'), h('p', 'נסיר את הרקע ונעדכן אתכם. בינתיים אפשר להמשיך לערוך.'), h('button.link', { type: 'button', onclick: () => call('ev/cancelHelp', { body: {} }).then((r) => { S.event.status = r.status; paint(); }, (e) => toast(e.message, true)) }, 'בעצם אין צורך'))
+        : p.cut ? h('fieldset.opts', h('legend', 'רקע התמונה'), [[true, 'בלי רקע'], [false, 'עם הרקע']].filter(([v]) => v || p.source).map(([v, n]) => h('button.chip', { type: 'button', 'aria-pressed': String(v === p.useCut), onclick: () => { edit('cut', (x) => { x.photo.useCut = v; }); paint(); } }, n)))
+          : h('button.btn.ghost', { type: 'button', onclick: cut }, 'הסרת הרקע מהתמונה'),
+      !wait && p.source && h('button.link', { type: 'button', onclick: help }, p.cut ? 'הרקע לא הוסר יפה? נעשה את זה בשבילכם' : 'מעדיפים שאנחנו נסיר את הרקע?'),
+      input, pick,
+    ];
+  }
+  const block = (t2) => { const bar = h('i'), b = h('div.busy', { role: 'status' }, h('p', t2), h('div.bar', bar)); controls.append(b); return { text: (x) => { b.firstChild.textContent = x; }, progress: (v) => { b.classList.toggle('known', v != null); bar.style.width = v == null ? '' : `${v * 100}%`; }, end: () => b.remove() }; };
+  async function upload(file, input) {
+    const b = block('מעלה את התמונה…');
+    try {
+      const r = await readPhoto(file);
+      const f = await call('ev/photo', { raw: r.blob, query: { kind: 'source' } });
+      S.files[f.id] = f.url;
+      let id = null;
+      if (r.alpha) { const c = await call('ev/photo', { raw: r.blob, query: { kind: 'cut' } }); S.files[c.id] = c.url; id = c.id; }
+      edit('photo', (x) => { x.photo = { source: f.id, cut: id, useCut: !!id, x: 0, y: 0, s: 1 }; });
+      await flush().catch(() => {});
+    } catch (e) { toast(e.message, true); } finally { b.end(); input.value = ''; if (step === 'edit') paint(); }
+  }
+  async function cut() {
+    const b = block('מתחילים…'), source = state.design.photo.source;
+    try {
+      const img = await loadImage(url(source));
+      const { removeBackground } = await import('./matte.js');
+      const blob = await removeBackground(img, (s, v) => { b.text(s === 'load' ? 'טוען את הכלי להסרת רקע (פעם אחת בלבד)…' : 'מסיר את הרקע. זה לוקח כמה שניות…'); b.progress(s === 'load' ? v : null); });
+      b.text('שומר…');
+      const f = await call('ev/photo', { raw: blob, query: { kind: 'cut' } });
+      S.files[f.id] = f.url;
+      if (state.design.photo?.source !== source) return;
+      edit('cutout', (x) => { Object.assign(x.photo, { cut: f.id, useCut: true, x: 0, y: 0, s: 1 }); });
+      await flush().catch(() => {});
+      toast('הרקע הוסר. בדקו שהתוצאה נראית טוב.');
+    } catch (e) { toast(e instanceof ApiError ? e.message : e.message === 'nobody' ? 'לא זיהינו אנשים בתמונה, אז הרקע לא הוסר.' : 'הסרת הרקע לא הצליחה במכשיר הזה. אפשר לבקש מאיתנו לעשות את זה.', true); } finally { b.end(); if (step === 'edit') paint(); }
+  }
+  async function help() {
+    if (!await dialog('שנסיר את הרקע בשבילכם?', 'התמונה תעבור לטיפול שלנו, והעיצוב יחכה עד שנסיים. את האישור הסופי נותנים אחרי שהתמונה מוכנה.', [['כן, שלחו אלינו', true, '.gold'], ['ביטול', false]])) return;
+    try { await flush(); const r = await call('ev/help', { body: {} }); S.event.status = r.status; paint(); } catch (e) { toast(e.message, true); }
+  }
+  function paint() {
+    undo.disabled = !past.length;
+    tabs.replaceChildren(...[['text', 'כיתוב'], ['photo', 'תמונה'], ['style', 'צבע וגופן']].map(([id, n]) => h('button', { type: 'button', 'aria-pressed': String(panel === id), onclick: () => { panel = id; paint(); } }, n)));
+    controls.replaceChildren(...[{ text, photo, style }[panel]()].flat().filter(Boolean));
+    stage.cv.classList.toggle('grab', panel === 'photo' && !!t.photo && !!state.design.photo);
+    stage.cv.tabIndex = stage.cv.classList.contains('grab') ? 0 : -1;
+  }
+  gestures(stage, () => t, edit);
+  shell('02 / התאמה אישית', 'בעיצוב שלכם', null, h('div.editor', h('div.look', stage.el), h('div.side', h('div.bar-top', tabs, h('div.tools2', undo, reset)), controls)),
+    [h('button.btn.ghost.slim', { type: 'button', onclick: () => go('design') }, 'עיצוב אחר'), cta('המשך לאישור', () => go('review'), true)]);
+  paint(); stage.update(t, state.design);
+  if (S.event.clientNote === 'photo_ready' && !editStep.told) { editStep.told = true; toast('התמונה שלכם מוכנה, בלי הרקע.'); }
+}
+/** Drag and pinch straight on the preview. Distances are converted to design pixels. */
+function gestures(stage, t, edit) {
+  const pts = new Map(), cv = stage.cv;
+  const active = () => cv.classList.contains('grab');
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const box = () => photoBox(t(), state.design);
+  async function keepInside(p) { // at least a third of the photo stays inside its area
+    const img = await loadImage(url(photoId(p))).catch(() => null); if (!img) return;
+    const b = box(), cut = p.useCut && !!p.cut, r = photoRect(img, b, p, cut), mx = Math.min(r.w, b.w) / 3, my = Math.min(r.h, b.h) / 3;
+    p.x += (clamp(r.x, b.x + mx - r.w, b.x + b.w - mx) - r.x) / b.w; p.y += (clamp(r.y, b.y + my - r.h, b.y + b.h - my) - r.y) / b.h;
+  }
+  const settle = async () => { const p = state.design.photo; if (!p) return; await keepInside(p); edit('drag', () => {}); };
+  cv.addEventListener('pointerdown', (e) => { if (!active()) return; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); lastKey = pts.size > 1 ? lastKey : ''; });
+  cv.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const prev = [...pts.values()], k = W / cv.getBoundingClientRect().width, b = box();
+    const was = pts.get(e.pointerId); pts.set(e.pointerId, e);
+    const now = [...pts.values()], dist = (a) => Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY);
+    edit('drag', (d) => {
+      const p = d.photo;
+      p.x = clamp(p.x + ((e.clientX - was.clientX) * k) / b.w / now.length, -2, 2); p.y = clamp(p.y + ((e.clientY - was.clientY) * k) / b.h / now.length, -2, 2);
+      if (now.length === 2) { p.s = clamp((p.s * dist(now)) / Math.max(1, dist(prev)), 0.5, 4); if (stage.slider) stage.slider.value = p.s * 100; }
+    });
+  });
+  for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, (e) => { if (pts.delete(e.pointerId) && !pts.size) settle(); });
+  cv.addEventListener('wheel', (e) => { if (!active()) return; e.preventDefault(); edit('zoom', (d) => { d.photo.s = clamp(d.photo.s * (e.deltaY < 0 ? 1.04 : 0.96), 0.5, 4); if (stage.slider) stage.slider.value = d.photo.s * 100; }); }, { passive: false });
+  cv.addEventListener('keydown', (e) => { const m = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key]; if (!m || !active()) return; e.preventDefault(); edit('drag', (d) => { d.photo.x += m[0]; d.photo.y += m[1]; }); settle(); });
+}
+
+/* ---------- step 3: review ---------- */
+function songLine(s, list) {
+  if (!s) return [h('b', 'עוד לא בחרתם שיר')];
+  if (s.mode === 'surprise') return [h('b', 'אנחנו נבחר שיר בשבילכם')];
+  const x = s.mode === 'list' ? (s.title ? s : list.find((i) => i.id === s.songId)) || { title: 'השיר הוסר מהרשימה' } : s;
+  return [h('b', h('bdi', x.title || 'שיר לפי הקישור ששלחתם')), x.artist && h('span', h('bdi', x.artist)), h('span', 'תחילת הקטע: ', h('bdi', { dir: 'ltr' }, mmss(s.start || 0)))];
+}
+function reviewStep() {
+  const t = tpl(); if (!t) return go('design');
+  const d = state.design, stage = createStage({ demo: url(S.demo), logo: S.logo, url });
+  const waiting = S.event.status === 'awaiting_processing', noPhoto = t.photo && !photoId(d.photo);
+  const todo = [!songOk() && ['חסרה בחירת שיר', 'song'], noPhoto && ['בעיצוב הזה חסרה תמונה', 'edit']].filter(Boolean);
+  const send = h('button.btn.gold', { type: 'button', disabled: waiting || !!todo.length, onclick: async () => {
+    if (!await dialog('לאשר ולשלוח?', 'הבחירות יישלחו אלינו כמו שהן מופיעות כאן. אם תרצו לשנות אחר כך, תצטרכו לפתוח מחדש ולאשר שוב.', [['אישור ושליחה', true, '.gold'], ['עוד לא', false]])) return;
+    send.disabled = true; send.textContent = 'שולח…';
+    try {
+      await flush();
+      const png = await exportPng(t, state.design, S.logo, url);
+      if (png.size > 4.1e6) throw new Error('הקובץ יצא כבד מדי. הקטינו מעט את התמונה ונסו שוב.');
+      await call('ev/submit', { raw: png, query: { rev: S.event.rev } });
+      await reload(); scrollTo(0, 0);
+    } catch (e) { toast(e instanceof ApiError || /[א-ת]/.test(e.message) ? e.message : 'לא כל התמונות והגופנים נטענו. בדקו את החיבור ונסו שוב.', true); if (step === 'review') { send.disabled = false; send.textContent = 'אישור ושליחה'; } if (e.code === 'stale') reload(); }
+  } }, 'אישור ושליחה');
+  shell('03 / אישור', 'רגע לפני ששולחים', 'בדקו את השמות, התאריך והשיר', h('div.editor', h('div.look.tall', stage.el), h('div.side',
+    h('div.sum', h('div', h('small', 'השיר'), songLine(state.song, S.songs)), h('button.link', { type: 'button', onclick: () => go('song') }, 'שינוי')),
+    h('div.sum', h('div', h('small', 'העיצוב'), h('b', t.name), h('span', h('bdi', d.text.names)), h('span', h('bdi', d.text.date))), h('button.link', { type: 'button', onclick: () => go('edit') }, 'שינוי')),
+    waiting && h('div.note', h('b', 'התמונה עדיין אצלנו לעיבוד'), h('p', 'אפשר יהיה לאשר אחרי שנסיים להסיר את הרקע. הכל שמור, ואפשר לסגור ולחזור בקישור.')),
+    !waiting && todo.map(([m, s]) => h('div.note', h('b', m), h('button.link', { type: 'button', onclick: () => { if (s === 'edit') panel = 'photo'; go(s); } }, 'להשלמה'))))),
+  [h('button.btn.ghost.slim', { type: 'button', onclick: () => go('edit') }, 'חזרה לעריכה'), send]);
+  stage.update(t, d, {});
+}
+
+/* ---------- after sending ---------- */
+function doneStep() {
+  const a = S.approval, ok = S.event.status === 'approved';
+  const stage = createStage({ demo: url(S.demo), logo: a.snapshot.logo, url });
+  shell(ok ? 'מאושר' : 'נשלח לבדיקה', ok ? 'הכל מוכן לאירוע' : 'קיבלנו, תודה!', ok ? 'אישרנו את הבחירות שלכם. נתראה באירוע!' : 'נעבור על הבחירות שלכם ונאשר.', h('div.editor', h('div.look.tall', stage.el), h('div.side',
+    h('div.sum', h('div', h('small', 'השיר'), songLine(a.snapshot.song, S.songs))),
+    h('div.sum', h('div', h('small', 'העיצוב'), h('b', a.snapshot.template.name), h('span', h('bdi', a.snapshot.design.text.names)), h('span', h('bdi', a.snapshot.design.text.date)))),
+    ok && !ownerOf ? h('p.hint', 'צריך לשנות משהו? כתבו לנו בוואטסאפ ונפתח לכם את העריכה.') : h('button.btn.ghost', { type: 'button', onclick: async () => {
+      if (!await dialog('לפתוח מחדש לעריכה?', 'האישור ששלחתם יבוטל, ותצטרכו לאשר שוב בסיום.', [['לפתוח לעריכה', true, '.gold'], ['ביטול', false]])) return;
+      try { await call('ev/reopen', { body: {} }); S = await call('ev/get'); adopt(); step = 'review'; render(); } catch (e) { toast(e.message, true); }
+    } }, 'שינוי הבחירות'))));
+  stage.update(a.snapshot.template, a.snapshot.design, {});
+}
+
+function render() { ({ song: songStep, design: designStep, edit: editStep, review: reviewStep, done: doneStep })[step](); }
+function fail(title, text, again) { root.className = 'wrap fail'; root.replaceChildren(h('main.center', h('span.brand', { dir: 'ltr' }, 'Kasa ', h('b', 'Events')), h('h1', title), h('p.sub', text), again && h('button.btn.gold', { type: 'button', onclick: start }, 'לנסות שוב'), h('a.link', { href: 'https://wa.me/972529762788', rel: 'noopener noreferrer' }, 'לכתוב לנו בוואטסאפ'))); }
+async function start() {
+  if (!key && !ownerOf) return fail('צריך קישור אישי', 'העמוד נפתח מהקישור שקיבלתם מאיתנו בוואטסאפ.');
+  try { S = await call('ev/get'); adopt(); paintSave(Object.keys(S.event.state).length ? 'נשמר' : '', 'ok'); render(); } catch (e) {
+    if (e.code === 'bad_link') fail('הקישור לא פעיל', 'יכול להיות שנשלח לכם קישור חדש. אם לא, כתבו לנו ונשלח.');
+    else fail('לא הצלחנו לטעון', e instanceof ApiError ? e.message : ERR.server, true);
+  }
+}
+addEventListener('hashchange', () => location.reload());
+start();
