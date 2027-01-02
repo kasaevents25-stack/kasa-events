@@ -214,16 +214,17 @@ function designStep() {
 }
 
 /* ---------- step 3b: editing ---------- */
-let panel = 'text', moving = 'all';
+// What is being edited: a part of the design ('photo', 'names', 'date'), a group ('all', 'text'), 'style', or nothing.
+let view = null, inner = false, opening = null;
 function record(k) { const now = Date.now(); if (k !== lastKey || now - lastAt > 1200) { past.push(clone(state.design)); if (past.length > 60) past.shift(); } lastKey = k; lastAt = now; }
 function editStep() {
   const t = tpl(); if (!t) return go('design');
-  foldPhoto(t);
+  foldPhoto(t); view = opening; opening = null; inner = false;
   const stage = createStage({ demo: url(S.demo), logo: S.logo, url });
   const controls = h('div.controls'), tabs = h('div.tabs', { role: 'group', 'aria-label': 'מה לערוך' });
   const undo = h('button.tool', { type: 'button', onclick: () => { if (past.length) { state.design = past.pop(); state.caps = !!state.design.caps; lastKey = ''; after(); paint(); } } }, icon('undo'));
   undo.setAttribute('aria-label', 'ביטול השינוי האחרון');
-  const reset = h('button.tool', { type: 'button', onclick: async () => { if (await dialog('לאפס את העיצוב?', 'השמות, הצבע, הגופן ומיקום התמונה יחזרו למצב ההתחלתי. התמונה שהעליתם תישאר.', [['לאפס', true, '.gold'], ['ביטול', false]])) { record('reset'); const p = state.design.photo; state.design = fresh(t); state.design.photo = p && { ...p, x: 0, y: 0, s: 1 }; after(); paint(); } } }, 'איפוס');
+  const reset = () => h('button.btn.ghost', { type: 'button', onclick: async () => { if (await dialog('לאפס את העיצוב?', 'השמות, הצבע, הגופן ומיקום התמונה יחזרו למצב ההתחלתי. התמונה שהעליתם תישאר.', [['לאפס', true, '.gold'], ['ביטול', false]])) { record('reset'); const p = state.design.photo; state.design = fresh(t); state.design.photo = p && { ...p, x: 0, y: 0, s: 1 }; after(); paint(); } } }, 'איפוס העיצוב');
   const after = () => { changed(); stage.update(t, state.design); undo.disabled = !past.length; };
   const edit = (k, fn) => { record(k); fn(state.design); after(); };
   /** Inside a frame or a circle, dragging in the photo tab chooses what is seen through it. */
@@ -234,29 +235,41 @@ function editStep() {
     const d = state.design, roles = new Set((t.arrangements.find((a) => a.id === d.arrangement) || t.arrangements[0]).items.map((i) => i.role));
     const f = (k, label, max, extra) => h('label.field', h('span', label), h(`input${d.caps ? '.upper' : ''}`, { type: 'text', dir: 'auto', maxlength: max, value: d.text[k], autocomplete: 'off', oninput: (e) => edit(`t-${k}`, (x) => { const auto = k === 'names' && x.text.initials === toInitials(x.text.names); x.text[k] = e.target.value; if (auto) x.text.initials = toInitials(e.target.value); }), ...extra }));
     const size = (k, label, max) => h('label.field.zoom.size', h('span', label), h('input', { type: 'range', min: '50', max: String(max), step: '2', value: String(Math.round((d.scale?.[k] || 1) * 100)), oninput: (e) => edit(`s-${k}`, (x) => { x.scale = { names: 1, date: 1, ...x.scale, [k]: e.target.value / 100 }; }) }));
+    return { f, size, roles };
+  }
+  /** Puts one part, or a whole group, back where the template had it. */
+  function home() {
+    const keys = view === 'all' ? ['all', 'text', 'names', 'date', 'photo'] : view === 'text' ? ['text', 'names', 'date'] : [view], m = state.design.move;
+    const moved = m && keys.some((k) => m[k] && (m[k].x || m[k].y || (m[k].s ?? 1) !== 1));
+    return h('button.btn.ghost', { type: 'button', disabled: !moved, onclick: () => { edit('home', (x) => { x.move = { ...x.move }; for (const k of keys) x.move[k] = k === 'photo' ? { x: 0, y: 0, s: 1 } : { x: 0, y: 0 }; }); paint(); } }, 'החזרה למקום המקורי');
+  }
+  const dragHint = (extra = '') => h('p.hint', `גררו בתצוגה כדי להזיז. החץ הזהוב בפינה מגדיל ומקטין.${extra}`);
+  function names() {
+    const { f, size, roles } = text(), ini = roles.has('initials');
+    return [dragHint(), langBar(() => { stage.update(t, state.design); paint(); }), ini ? f('initials', 'ראשי תיבות', 12) : f('names', 'שמות', 80), size('names', ini ? 'גודל ראשי התיבות' : 'גודל השמות', 170), f('caption', 'כיתוב קצר (לא חובה)', 90, { placeholder: 'למשל: מתחתנים' }), home()];
+  }
+  function date() { const { f, size } = text(); return [dragHint(), f('date', 'תאריך', 40), size('date', 'גודל התאריך', 200), home()]; }
+  function overview() {
     return [
-      langBar(() => { stage.update(t, state.design); paint(); }),
-      roles.has('initials') ? f('initials', 'ראשי תיבות', 12) : f('names', 'שמות', 80), size('names', roles.has('initials') ? 'גודל ראשי התיבות' : 'גודל השמות', 170),
-      f('date', 'תאריך', 40), size('date', 'גודל התאריך', 200), f('caption', 'כיתוב קצר (לא חובה)', 90, { placeholder: 'למשל: מתחתנים' }),
-      t.arrangements.length > 1 && h('fieldset.opts', h('legend', 'סידור'), t.arrangements.map((a) => h('button.chip', { type: 'button', 'aria-pressed': String(a.id === d.arrangement), onclick: () => { edit('arr', (x) => { x.arrangement = a.id; x.move = null; }); paint(); } }, a.name))),
+      h('p.lead', `לחצו בתצוגה על ${t.photo ? 'התמונה, השמות או התאריך' : 'השמות או על התאריך'} כדי לערוך ולהזיז.`),
+      h('p.hint', 'לחיצה על מקום ריק משחררת את הבחירה ומציגה את העיצוב נקי.'),
+      t.photo && !photoId(state.design.photo) && h('button.btn.ghost', { type: 'button', onclick: () => select('photo') }, icon('image'), 'הוספת תמונה'),
+      reset(),
     ];
   }
   function style() {
     const d = state.design;
     return [
+      t.arrangements.length > 1 && h('fieldset.opts', h('legend', 'סידור'), t.arrangements.map((a) => h('button.chip', { type: 'button', 'aria-pressed': String(a.id === d.arrangement), onclick: () => { edit('arr', (x) => { x.arrangement = a.id; x.move = null; }); paint(); } }, a.name))),
       h('fieldset.opts', h('legend', 'צבע'), t.palettes.map((p) => { const a = h('span.sw'); a.style.background = p.text === p.accent ? p.text : `linear-gradient(135deg, ${p.text} 50%, ${p.accent} 50%)`; return h('button.swatch', { type: 'button', 'aria-pressed': String(p.id === d.palette), onclick: () => { edit('pal', (x) => { x.palette = p.id; }); paint(); } }, a, h('small', p.name)); })),
       h('fieldset.opts', h('legend', 'גופן'), t.fonts.map((f) => h(`button.chip.f-${f}`, { type: 'button', 'aria-pressed': String(f === d.font), onclick: () => { edit('font', (x) => { x.font = f; }); paint(); } }, FONTS[f].name))),
     ];
   }
-  function move() {
-    const d = state.design, pic = !!t.photo && !!photoId(d.photo), group = !!t.photo || (t.ornament && t.ornament.kind !== 'border');
-    const opts = [group && ['all', t.photo ? 'תמונה וטקסט יחד' : 'הכל יחד'], pic && ['photo', 'התמונה'], ['text', 'כל הטקסט'], ['names', 'השמות'], ['date', 'התאריך']].filter(Boolean);
-    if (!opts.some(([k]) => k === moving)) moving = opts[0][0];
-    const moved = d.move && Object.values(d.move).some((m) => m && (m.x || m.y || (m.s ?? 1) !== 1));
+  const grouped = !!t.photo || (!!t.ornament && t.ornament.kind !== 'border');
+  function group() {
     return [
-      h('fieldset.opts', h('legend', 'מה להזיז?'), opts.map(([k, n]) => h('button.chip', { type: 'button', 'aria-pressed': String(moving === k), onclick: () => { moving = k; paint(); } }, n))),
-      h('p.hint', `גררו בתצוגה למעלה כדי להזיז.${LIMIT[moving] ? ' החץ הזהוב בפינה מגדיל ומקטין.' : ''} הלוגו נשאר במקום.`),
-      h('button.btn.ghost', { type: 'button', disabled: !moved, onclick: () => { edit('home', (x) => { x.move = null; }); paint(); } }, 'החזרה למקום המקורי'),
+      grouped && h('fieldset.opts', h('legend', 'מה להזיז?'), [['all', t.photo ? 'תמונה וטקסט יחד' : 'הכל יחד'], ['text', 'כל הטקסט']].map(([k, n]) => h('button.chip', { type: 'button', 'aria-pressed': String(view === k), onclick: () => select(k) }, n))),
+      h('p.hint', 'גררו בתצוגה כדי להזיז. הלוגו נשאר במקום. לעריכה של חלק אחד, לחצו עליו בתצוגה.'), home(),
     ];
   }
   function photo() {
@@ -269,13 +282,14 @@ function editStep() {
     stage.slider = slider;
     const wait = S.event.status === 'awaiting_processing';
     return [
-      h('p.hint', windowed() ? 'גררו כדי לבחור מה רואים בתוך המסגרת, ושתי אצבעות לזום. החץ הזהוב משנה את גודל התמונה כולה.' : 'גררו את התמונה כדי להזיז. החץ הזהוב בפינה, או שתי אצבעות, מגדילים ומקטינים.'),
+      dragHint(),
+      windowed() && h('fieldset.opts', h('legend', 'מה הגרירה מזיזה?'), [[false, 'את התמונה כולה'], [true, 'מה שרואים במסגרת']].map(([v, n]) => h('button.chip', { type: 'button', 'aria-pressed': String(inner === v), onclick: () => { inner = v; paint(); } }, n))),
       h('label.field.zoom', h('span', 'גודל'), slider),
       wait ? h('div.note', h('b', 'התמונה ממתינה לעיבוד אצלנו'), h('p', 'נסיר את הרקע ונעדכן אתכם. בינתיים אפשר להמשיך לערוך.'), h('button.link', { type: 'button', onclick: () => call('ev/cancelHelp', { body: {} }).then((r) => { S.event.status = r.status; paint(); }, (e) => toast(e.message, true)) }, 'בעצם אין צורך'))
         : p.cut ? h('fieldset.opts', h('legend', 'רקע התמונה'), [[true, 'בלי רקע'], [false, 'עם הרקע']].filter(([v]) => v || p.source).map(([v, n]) => h('button.chip', { type: 'button', 'aria-pressed': String(v === p.useCut), onclick: () => { edit('cut', (x) => { x.photo = { ...x.photo, useCut: v, x: 0, y: 0, s: 1 }; }); paint(); } }, n)))
           : h('button.btn.ghost', { type: 'button', onclick: cut }, 'הסרת הרקע מהתמונה'),
       !wait && p.source && h('button.link', { type: 'button', onclick: help }, p.cut ? 'הרקע לא הוסר יפה? נעשה את זה בשבילכם' : 'מעדיפים שאנחנו נסיר את הרקע?'),
-      input, pick,
+      input, pick, home(),
     ];
   }
   const block = (t2) => { const bar = h('i'), b = h('div.busy', { role: 'status' }, h('p', t2), h('div.bar', bar)); controls.append(b); return { text: (x) => { b.firstChild.textContent = x; }, progress: (v) => { b.classList.toggle('known', v != null); bar.style.width = v == null ? '' : `${v * 100}%`; }, end: () => b.remove() }; };
@@ -312,17 +326,21 @@ function editStep() {
   }
   function paint() {
     undo.disabled = !past.length;
-    tabs.replaceChildren(...[['text', 'כיתוב'], ['photo', 'תמונה'], ['style', 'סגנון'], ['move', 'הזזה']].map(([id, n]) => h('button', { type: 'button', 'aria-pressed': String(panel === id), onclick: () => { panel = id; paint(); } }, n)));
-    controls.replaceChildren(...[{ text, photo, style, move }[panel]()].flat().filter(Boolean));
-    const pic = !!t.photo && !!photoId(state.design.photo);
-    stage.mode = panel === 'photo' ? (pic && windowed() ? 'pan' : 'photo') : panel === 'move' ? moving : null;
-    stage.select = panel === 'move' ? moving : panel === 'photo' && pic ? 'photo' : null; stage.outline();
-    stage.cv.classList.toggle('grab', panel === 'move' || (panel === 'photo' && !!t.photo && !!state.design.photo));
-    stage.cv.tabIndex = stage.cv.classList.contains('grab') ? 0 : -1;
+    const g = view === 'all' || view === 'text', pic = !!t.photo && !!photoId(state.design.photo);
+    tabs.replaceChildren(...[['photo', 'תמונה'], ['names', 'שמות'], ['date', 'תאריך'], ['all', 'הכל'], ['style', 'סגנון']].map(([id, n]) => h('button', { type: 'button', 'aria-pressed': String(id === view || (g && id === 'all')), onclick: () => select(id === 'all' ? (g ? view : grouped ? 'all' : 'text') : id) }, n)));
+    controls.replaceChildren(...(view ? { photo, names, date, all: group, text: group, style }[view]() : overview()).flat().filter(Boolean));
+    stage.mode = view === 'photo' ? (!pic ? null : inner && windowed() ? 'pan' : 'photo') : view === 'style' ? null : view;
+    stage.select = stage.mode && view; stage.outline();
+    stage.cv.classList.toggle('grab', !!stage.mode); stage.cv.tabIndex = stage.mode ? 0 : -1;
   }
-  stage.moved = () => { if (panel === 'move') paint(); };
+  /** One entry for the tabs, the chips and taps on the preview. null lets go of everything. */
+  function select(v) { if (v === view) return; if (v !== 'photo') inner = false; view = v; paint(); }
+  stage.moved = paint;
+  stage.pick = select;
   gestures(stage, () => t, edit);
-  shell('03 / התאמה אישית', 'בעיצוב שלכם', null, h('div.editor', h('div.look', stage.el), h('div.side', h('div.bar-top', tabs, h('div.tools2', undo, reset)), controls)),
+  // Around the preview counts as an empty place too
+  const look = h('div.look', { onclick: (e) => { if (!e.target.closest('.art,.grip,.tools')) select(null); } }, stage.el);
+  shell('03 / התאמה אישית', 'בעיצוב שלכם', null, h('div.editor', look, h('div.side', h('div.bar-top', tabs, h('div.tools2', undo)), controls)),
     [h('button.btn.ghost.slim', { type: 'button', onclick: () => go('design') }, 'עיצוב אחר'), cta('המשך לאישור', () => go('review'), true)]);
   paint(); stage.update(t, state.design);
   if (S.event.clientNote === 'photo_ready' && !editStep.told) { editStep.told = true; toast('התמונה שלכם מוכנה, בלי הרקע.'); }
@@ -357,9 +375,32 @@ function gestures(stage, t, edit) {
   const begin = () => { raw = { x: 0, y: 0, ...state.design.move?.[stage.mode] }; };
   const nudge = (dx, dy) => { const m = stage.mode; raw.x += dx; raw.y += dy; edit('move', (d) => { d.move = { ...d.move, [m]: { ...d.move?.[m], x: Math.abs(raw.x) < 16 ? 0 : raw.x, y: raw.y } }; }); };
   const pan = (dx, dy, zoom = 1) => edit('pan', (d) => { const b = photoBox(t(), d), p = d.photo, lim = p.useCut && p.cut ? [0.5, 0.5] : [1, 2]; p.x = clamp(p.x + dx / b.w, -lim[1], lim[1]); p.y = clamp(p.y + dy / b.h, -lim[1], lim[1]); p.s = clamp(p.s * zoom, lim[0], 4); });
-  cv.addEventListener('pointerdown', (e) => { if (!active()) return; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); if (pts.size < 2) { lastKey = ''; begin(); } });
+  /** The part under the finger. Small parts get a finger-sized area, and the smaller of two overlapping parts wins. */
+  const reach = (k, e) => {
+    const a = stage.boxes.areas?.[k]; if (!a) return null;
+    const r = cv.getBoundingClientRect(), f = W / r.width, x = (e.clientX - r.left) * f, y = (e.clientY - r.top) * f;
+    const px = Math.max(8 * f, (44 * f - (a.r - a.l)) / 2), py = Math.max(8 * f, (44 * f - (a.b - a.t)) / 2);
+    const ox = Math.max(a.l - x, x - a.r, 0), oy = Math.max(a.t - y, y - a.b, 0);
+    return ox <= px && oy <= py ? { k, off: Math.hypot(ox, oy), size: (a.r - a.l) * (a.b - a.t) } : null;
+  };
+  const hit = (e) => ['names', 'date', 'photo'].map((k) => reach(k, e)).filter(Boolean).sort((a, b) => a.off - b.off || a.size - b.size)[0]?.k || null;
+  let press = null; // a touch is a tap until it travels a little
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, e);
+    if (pts.size < 2) { press = { e, go: false, dead: false }; lastKey = ''; if (active()) begin(); } else if (active()) { press.go = true; press.dead = false; }
+  });
+  /** Dragging moves the chosen part, or the part that the finger started on. An empty place moves nothing. */
+  const start = () => {
+    press.go = true;
+    if (active() && reach(stage.select, press.e)) return;
+    const k = hit(press.e); if (k) stage.pick(k);
+    if (k && active()) begin(); else press.dead = true;
+  };
   cv.addEventListener('pointermove', (e) => {
-    if (!pts.has(e.pointerId)) return;
+    if (!pts.has(e.pointerId) || !press) return;
+    if (!press.go) { if (Math.hypot(e.clientX - press.e.clientX, e.clientY - press.e.clientY) < 6) return; start(); }
+    if (press.dead) { pts.set(e.pointerId, e); return; }
     const prev = [...pts.values()], was = pts.get(e.pointerId); pts.set(e.pointerId, e);
     const now = [...pts.values()], k = scale() / now.length, dx = (e.clientX - was.clientX) * k, dy = (e.clientY - was.clientY) * k;
     const dist = (a) => Math.max(1, Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY)), zoom = now.length === 2 ? dist(now) / dist(prev) : 1;
@@ -367,7 +408,11 @@ function gestures(stage, t, edit) {
     if (zoom !== 1 && LIMIT[stage.mode]) { edit('move', () => setSize(stage.mode, sizeOf(stage.mode) * zoom)); showSize(); }
     nudge(dx, dy);
   });
-  for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, (e) => { if (pts.delete(e.pointerId) && !pts.size) settle(); });
+  for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, (e) => {
+    if (!pts.delete(e.pointerId) || pts.size || !press) return;
+    const p = press; press = null;
+    if (!p.go) { if (n === 'pointerup') stage.pick(hit(p.e)); } else if (!p.dead) settle();
+  });
   // Corner arrow: the farther from the part, the larger it gets
   let grab = null;
   grip.addEventListener('pointerdown', (e) => {
@@ -381,7 +426,7 @@ function gestures(stage, t, edit) {
   const step = (up) => { const m = stage.select; if (!LIMIT[m]) return; edit('move', () => setSize(m, sizeOf(m) * (up ? 1.04 : 0.96))); showSize(); };
   cv.addEventListener('wheel', (e) => { if (!active() || !LIMIT[stage.select]) return; e.preventDefault(); step(e.deltaY < 0); }, { passive: false });
   grip.addEventListener('keydown', (e) => { if (['ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); step(e.key === 'ArrowUp'); } });
-  cv.addEventListener('keydown', (e) => { const m = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (!m || !active()) return; e.preventDefault(); if (stage.mode === 'pan') pan(...m); else { begin(); nudge(...m); } settle(); });
+  cv.addEventListener('keydown', (e) => { if (e.key === 'Escape') return stage.pick(null); const m = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (!m || !active()) return; e.preventDefault(); if (stage.mode === 'pan') pan(...m); else { begin(); nudge(...m); } settle(); });
 }
 
 
@@ -413,7 +458,7 @@ function reviewStep() {
     h('div.sum', h('div', h('small', 'השיר'), songLine(state.song, S.songs)), h('button.link', { type: 'button', onclick: () => go('song') }, 'שינוי')),
     h('div.sum', h('div', h('small', 'העיצוב'), h('b', t.name), h('span', h('bdi', shown(d, d.text.names))), h('span', h('bdi', d.text.date))), h('button.link', { type: 'button', onclick: () => go('edit') }, 'שינוי')),
     waiting && h('div.note', h('b', 'התמונה עדיין אצלנו לעיבוד'), h('p', 'אפשר יהיה לאשר אחרי שנסיים להסיר את הרקע. הכל שמור, ואפשר לסגור ולחזור בקישור.')),
-    !waiting && todo.map(([m, s]) => h('div.note', h('b', m), h('button.link', { type: 'button', onclick: () => { if (s === 'edit') panel = 'photo'; go(s); } }, 'להשלמה'))))),
+    !waiting && todo.map(([m, s]) => h('div.note', h('b', m), h('button.link', { type: 'button', onclick: () => { if (s === 'edit') opening = 'photo'; go(s); } }, 'להשלמה'))))),
   [h('button.btn.ghost.slim', { type: 'button', onclick: () => go('edit') }, 'חזרה לעריכה'), send]);
   stage.update(t, d, {});
 }
