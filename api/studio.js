@@ -121,6 +121,7 @@ async function cleanState(raw, ev, query = q) {
         font: t.fonts.includes(d.font) ? d.font : t.font,
         palette: t.palettes.some((p) => p.id === d.palette) ? d.palette : t.palette,
         arrangement: t.arrangements.some((a) => a.id === d.arrangement) ? d.arrangement : t.arrangements[0].id,
+        move: Object.fromEntries(['all', 'text'].map((k) => [k, { x: Math.round(num(d.move?.[k]?.x, -1080, 1080, 0)), y: Math.round(num(d.move?.[k]?.y, -1920, 1920, 0)) }])),
         photo: null, caps: !!d.caps, scale: { names: num(d.scale?.names, 0.5, 1.7, 1), date: num(d.scale?.date, 0.5, 2, 1) },
       };
       const p = d.photo;
@@ -367,7 +368,7 @@ const own = {
   async setting(c) {
     const b = await body(c.req), s = await settings(true);
     if (b.logo) await setSetting('logo', { fileId: b.logo.fileId === undefined ? s.logo.fileId : Object.hasOwn(files.BUILTIN, b.logo.fileId) ? b.logo.fileId : uuid(b.logo.fileId), x: num(b.logo.x, 0, 1080, 540), y: num(b.logo.y, 0, 1920, 160), w: num(b.logo.w, 40, 900, 220) });
-    if (b.demo) await setSetting('demo', { fileId: uuid(b.demo.fileId) });
+    if (b.demo) await setSetting('demo', { fileId: Object.hasOwn(files.BUILTIN, b.demo.fileId) ? b.demo.fileId : uuid(b.demo.fileId) });
     if (typeof b.message === 'string') { need(b.message.includes('{link}'), 400, 'link_missing'); await setSetting('message', str(b.message, 1500)); }
     return { ok: 1 };
   },

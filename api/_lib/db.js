@@ -70,6 +70,11 @@ async function init() {
       await c.query("update ks_settings set value=$1 where key='logo' and value->>'fileId' is null", [JSON.stringify(SETTINGS.logo)]);
       await c.query("update ks_settings set value='3' where key='schema'");
     }
+    if (ver < 4) {
+      // The owner's demo video, unless one was already uploaded in the studio.
+      await c.query("update ks_settings set value=$1 where key='demo' and value->>'fileId' is null", [JSON.stringify(SETTINGS.demo)]);
+      await c.query("update ks_settings set value='4' where key='schema'");
+    }
     await c.query('commit');
   } catch (e) {
     await c.query('rollback').catch(() => {});

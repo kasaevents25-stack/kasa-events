@@ -214,13 +214,14 @@ function designStep() {
 }
 
 /* ---------- step 3b: editing ---------- */
-let panel = 'text';
+let panel = 'text', moving = 'all';
 function record(k) { const now = Date.now(); if (k !== lastKey || now - lastAt > 1200) { past.push(clone(state.design)); if (past.length > 60) past.shift(); } lastKey = k; lastAt = now; }
 function editStep() {
   const t = tpl(); if (!t) return go('design');
   const stage = createStage({ demo: url(S.demo), logo: S.logo, url });
   const controls = h('div.controls'), tabs = h('div.tabs', { role: 'group', 'aria-label': 'מה לערוך' });
-  const undo = h('button.tool', { type: 'button', onclick: () => { if (past.length) { state.design = past.pop(); state.caps = !!state.design.caps; lastKey = ''; after(); paint(); } } }, icon('undo'), 'ביטול');
+  const undo = h('button.tool', { type: 'button', onclick: () => { if (past.length) { state.design = past.pop(); state.caps = !!state.design.caps; lastKey = ''; after(); paint(); } } }, icon('undo'));
+  undo.setAttribute('aria-label', 'ביטול השינוי האחרון');
   const reset = h('button.tool', { type: 'button', onclick: async () => { if (await dialog('לאפס את העיצוב?', 'השמות, הצבע, הגופן ומיקום התמונה יחזרו למצב ההתחלתי. התמונה שהעליתם תישאר.', [['לאפס', true, '.gold'], ['ביטול', false]])) { record('reset'); const p = state.design.photo; state.design = fresh(t); state.design.photo = p && { ...p, x: 0, y: 0, s: 1 }; after(); paint(); } } }, 'איפוס');
   const after = () => { changed(); stage.update(t, state.design); undo.disabled = !past.length; };
   const edit = (k, fn) => { record(k); fn(state.design); after(); };
@@ -233,7 +234,7 @@ function editStep() {
       langBar(() => { stage.update(t, state.design); paint(); }),
       roles.has('initials') ? f('initials', 'ראשי תיבות', 12) : f('names', 'שמות', 80), size('names', roles.has('initials') ? 'גודל ראשי התיבות' : 'גודל השמות', 170),
       f('date', 'תאריך', 40), size('date', 'גודל התאריך', 200), f('caption', 'כיתוב קצר (לא חובה)', 90, { placeholder: 'למשל: מתחתנים' }),
-      t.arrangements.length > 1 && h('fieldset.opts', h('legend', 'סידור'), t.arrangements.map((a) => h('button.chip', { type: 'button', 'aria-pressed': String(a.id === d.arrangement), onclick: () => { edit('arr', (x) => { x.arrangement = a.id; }); paint(); } }, a.name))),
+      t.arrangements.length > 1 && h('fieldset.opts', h('legend', 'סידור'), t.arrangements.map((a) => h('button.chip', { type: 'button', 'aria-pressed': String(a.id === d.arrangement), onclick: () => { edit('arr', (x) => { x.arrangement = a.id; x.move = null; }); paint(); } }, a.name))),
     ];
   }
   function style() {
@@ -241,6 +242,17 @@ function editStep() {
     return [
       h('fieldset.opts', h('legend', 'צבע'), t.palettes.map((p) => { const a = h('span.sw'); a.style.background = p.text === p.accent ? p.text : `linear-gradient(135deg, ${p.text} 50%, ${p.accent} 50%)`; return h('button.swatch', { type: 'button', 'aria-pressed': String(p.id === d.palette), onclick: () => { edit('pal', (x) => { x.palette = p.id; }); paint(); } }, a, h('small', p.name)); })),
       h('fieldset.opts', h('legend', 'גופן'), t.fonts.map((f) => h(`button.chip.f-${f}`, { type: 'button', 'aria-pressed': String(f === d.font), onclick: () => { edit('font', (x) => { x.font = f; }); paint(); } }, FONTS[f].name))),
+    ];
+  }
+  function move() {
+    const d = state.design, pic = !!t.photo && !!photoId(d.photo), group = !!t.photo || (t.ornament && t.ornament.kind !== 'border');
+    const opts = group ? [['all', t.photo ? 'תמונה וטקסט יחד' : 'הכל יחד'], ['text', 'רק הטקסט'], pic && ['photo', 'רק התמונה']].filter(Boolean) : [['all', 'הטקסט']];
+    if (!opts.some(([k]) => k === moving)) moving = 'all';
+    const moved = d.move && ['all', 'text'].some((k) => d.move[k]?.x || d.move[k]?.y);
+    return [
+      group && h('fieldset.opts', h('legend', 'מה להזיז?'), opts.map(([k, n]) => h('button.chip', { type: 'button', 'aria-pressed': String(moving === k), onclick: () => { moving = k; paint(); } }, n))),
+      h('p.hint', moving === 'photo' ? 'גררו את התמונה בתצוגה. היא זזה בתוך האזור שלה בעיצוב.' : 'גררו בתצוגה למעלה. הלוגו נשאר במקום, וקרוב לאמצע זה מתיישר לבד.'),
+      h('button.btn.ghost', { type: 'button', disabled: !moved, onclick: () => { edit('home', (x) => { x.move = null; }); paint(); } }, 'החזרה למקום המקורי'),
     ];
   }
   function photo() {
@@ -296,11 +308,14 @@ function editStep() {
   }
   function paint() {
     undo.disabled = !past.length;
-    tabs.replaceChildren(...[['text', 'כיתוב'], ['photo', 'תמונה'], ['style', 'צבע וגופן']].map(([id, n]) => h('button', { type: 'button', 'aria-pressed': String(panel === id), onclick: () => { panel = id; paint(); } }, n)));
-    controls.replaceChildren(...[{ text, photo, style }[panel]()].flat().filter(Boolean));
-    stage.cv.classList.toggle('grab', panel === 'photo' && !!t.photo && !!state.design.photo);
+    tabs.replaceChildren(...[['text', 'כיתוב'], ['photo', 'תמונה'], ['style', 'סגנון'], ['move', 'הזזה']].map(([id, n]) => h('button', { type: 'button', 'aria-pressed': String(panel === id), onclick: () => { panel = id; paint(); } }, n)));
+    controls.replaceChildren(...[{ text, photo, style, move }[panel]()].flat().filter(Boolean));
+    stage.mode = panel === 'photo' ? 'photo' : panel === 'move' ? moving : null;
+    stage.select = panel === 'move' ? moving : null; stage.outline();
+    stage.cv.classList.toggle('grab', panel === 'move' || (panel === 'photo' && !!t.photo && !!state.design.photo));
     stage.cv.tabIndex = stage.cv.classList.contains('grab') ? 0 : -1;
   }
+  stage.moved = () => { if (panel === 'move') paint(); };
   gestures(stage, () => t, edit);
   shell('03 / התאמה אישית', 'בעיצוב שלכם', null, h('div.editor', h('div.look', stage.el), h('div.side', h('div.bar-top', tabs, h('div.tools2', undo, reset)), controls)),
     [h('button.btn.ghost.slim', { type: 'button', onclick: () => go('design') }, 'עיצוב אחר'), cta('המשך לאישור', () => go('review'), true)]);
@@ -318,13 +333,21 @@ function gestures(stage, t, edit) {
     const b = box(), cut = p.useCut && !!p.cut, r = photoRect(img, b, p, cut), mx = Math.min(r.w, b.w) / 3, my = Math.min(r.h, b.h) / 3;
     p.x += (clamp(r.x, b.x + mx - r.w, b.x + b.w - mx) - r.x) / b.w; p.y += (clamp(r.y, b.y + my - r.h, b.y + b.h - my) - r.y) / b.h;
   }
-  const settle = async () => { const p = state.design.photo; if (!p) return; await keepInside(p); edit('drag', () => {}); };
-  cv.addEventListener('pointerdown', (e) => { if (!active()) return; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); lastKey = pts.size > 1 ? lastKey : ''; });
+  const settle = async () => {
+    if (stage.mode !== 'photo') { // remember the place that was really drawn, after the frame limits
+      await stage.ready; const m = stage.boxes.move; if (m && state.design.move) edit('move', (d) => { d.move = { all: { ...m.all }, text: { ...m.text } }; }); return stage.moved?.();
+    }
+    const p = state.design.photo; if (!p) return; await keepInside(p); edit('drag', () => {}); };
+  let raw = null; // where the finger is; the design itself may be snapped to the middle
+  const nudge = (dx, dy) => { const m = stage.mode; raw.x += dx; raw.y += dy; edit('move', (d) => { d.move = { all: { x: 0, y: 0 }, text: { x: 0, y: 0 }, ...d.move, [m]: { x: Math.abs(raw.x) < 16 ? 0 : raw.x, y: raw.y } }; }); };
+  const begin = () => { raw = { x: 0, y: 0, ...state.design.move?.[stage.mode] }; };
+  cv.addEventListener('pointerdown', (e) => { if (!active()) return; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); if (pts.size < 2) { lastKey = ''; begin(); } });
   cv.addEventListener('pointermove', (e) => {
     if (!pts.has(e.pointerId)) return;
     const prev = [...pts.values()], k = W / cv.getBoundingClientRect().width, b = box();
     const was = pts.get(e.pointerId); pts.set(e.pointerId, e);
     const now = [...pts.values()], dist = (a) => Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY);
+    if (stage.mode !== 'photo') return nudge(((e.clientX - was.clientX) * k) / now.length, ((e.clientY - was.clientY) * k) / now.length);
     edit('drag', (d) => {
       const p = d.photo;
       p.x = clamp(p.x + ((e.clientX - was.clientX) * k) / b.w / now.length, -2, 2); p.y = clamp(p.y + ((e.clientY - was.clientY) * k) / b.h / now.length, -2, 2);
@@ -332,8 +355,8 @@ function gestures(stage, t, edit) {
     });
   });
   for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, (e) => { if (pts.delete(e.pointerId) && !pts.size) settle(); });
-  cv.addEventListener('wheel', (e) => { if (!active()) return; e.preventDefault(); edit('zoom', (d) => { d.photo.s = clamp(d.photo.s * (e.deltaY < 0 ? 1.04 : 0.96), 0.5, 4); if (stage.slider) stage.slider.value = d.photo.s * 100; }); }, { passive: false });
-  cv.addEventListener('keydown', (e) => { const m = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key]; if (!m || !active()) return; e.preventDefault(); edit('drag', (d) => { d.photo.x += m[0]; d.photo.y += m[1]; }); settle(); });
+  cv.addEventListener('wheel', (e) => { if (!active() || stage.mode !== 'photo') return; e.preventDefault(); edit('zoom', (d) => { d.photo.s = clamp(d.photo.s * (e.deltaY < 0 ? 1.04 : 0.96), 0.5, 4); if (stage.slider) stage.slider.value = d.photo.s * 100; }); }, { passive: false });
+  cv.addEventListener('keydown', (e) => { const m = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key]; if (!m || !active()) return; e.preventDefault(); if (stage.mode !== 'photo') { begin(); nudge(m[0] * 1000, m[1] * 1000); return settle(); } edit('drag', (d) => { d.photo.x += m[0]; d.photo.y += m[1]; }); settle(); });
 }
 
 /* ---------- step 4: review ---------- */
