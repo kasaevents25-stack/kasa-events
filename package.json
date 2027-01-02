@@ -1,0 +1,10 @@
+{
+  "name": "kasa-events",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@vercel/blob": "^3.0.1",
+    "pg": "^8.13.1"
+  }
+}
