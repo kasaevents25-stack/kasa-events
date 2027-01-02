@@ -12,6 +12,13 @@ export function toInitials(names) {
   return p.length >= 2 ? `${first(p[0])} & ${first(p[1])}` : first(t);
 }
 export const formatDate = (iso) => (iso ? iso.split('-').reverse().join('.') : '');
+/** Language of the names as the customer wrote them in the details. */
+export const langOf = (ev) => (HEB.test(`${ev.name1}${ev.name2}`) || !/[a-z]/i.test(ev.name1) ? 'he' : 'en');
+/** Names and initials per language. A language without its own wording uses the event details. */
+export function wording(ev, state) {
+  const lang = state.lang || langOf(ev), a = autoText(ev);
+  return state.words?.[lang] || { names: a.names, initials: a.initials };
+}
 /** The wording a design starts with, before the customer edits it. */
 export function autoText(ev) {
   const names = joinNames(ev.name1, ev.name2);
