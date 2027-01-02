@@ -160,23 +160,34 @@ function fit(ctx, s, item, max, font, k) {
   set(8); return done(8, [s]);
 }
 const GAP = { names: 14, initials: 8, date: 16, caption: 14, rings: 10 };
-function layout(ctx, a, d) {
-  let k = 1, rows, total;
-  for (let n = 0; n < 40; n++, k *= 0.95) {
-    rows = []; total = 0;
-    for (const it of a.items) {
-      if (it.role === 'rings') { rows.push({ it, h: it.size * 0.58 * k, size: it.size * k }); } else {
-        const s = shown(d, (d.text[it.role] || '').trim());
-        if (!s) continue;
-        const room = it.role === 'date' && it.rule ? a.w - 200 : a.w;
-        const t = fit(ctx, s, it, room, d.font, k);
-        rows.push({ it, h: t.lh * t.lines.length, ...t });
-      }
+/** The customer's size choice. Names and initials share one, the date has its own. */
+const scaleOf = (d, role) => (role === 'date' ? d.scale?.date : role === 'names' || role === 'initials' ? d.scale?.names : 1) || 1;
+function rowsOf(ctx, a, d, k) {
+  const rows = []; let total = 0;
+  for (const it of a.items) {
+    if (it.role === 'rings') { rows.push({ it, h: it.size * 0.58 * k.base, size: it.size * k.base }); } else {
+      const s = shown(d, (d.text[it.role] || '').trim());
+      if (!s) continue;
+      const own = k[it.role === 'initials' ? 'names' : it.role] || 1;
+      const wide = a.anchor === 'middle' ? Math.min(1.12, Math.max(1, own)) : 1; // a little extra room when enlarged inside a ring
+      const t = fit(ctx, s, it, (it.role === 'date' && it.rule ? a.w - 200 : a.w) * wide, d.font, k.base * own);
+      rows.push({ it, h: t.lh * t.lines.length, ...t });
     }
-    rows.forEach((r, i) => { r.gap = i ? GAP[r.it.role] * k + (r.it.rule ? 6 : 0) : 0; total += r.h + r.gap; });
-    if (total <= a.h) break;
   }
+  rows.forEach((r, i) => { r.gap = i ? GAP[r.it.role] * k.base + (r.it.rule ? 6 : 0) : 0; total += r.h + r.gap; });
   return { rows, total };
+}
+function layout(ctx, a, d) {
+  // First the normal size, then the customer's choice, so one slider never changes the other text.
+  const k = { base: 1, names: 1, date: 1 };
+  let r = rowsOf(ctx, a, d, k);
+  for (let n = 0; n < 40 && r.total > a.h; n++) { k.base *= 0.95; r = rowsOf(ctx, a, d, k); }
+  const names = scaleOf(d, 'names'), date = scaleOf(d, 'date');
+  if (names === 1 && date === 1) return r;
+  const room = a.anchor === 'middle' ? a.h * 1.08 : a.h < 300 ? a.h * 1.25 : a.h + 190; // a low limit means a photo sits right above
+  k.names = names; k.date = date; r = rowsOf(ctx, a, d, k);
+  for (let n = 0; n < 40 && r.total > room && k.names > 0.3; n++) { k.names *= 0.95; r = rowsOf(ctx, a, d, k); }
+  return r;
 }
 function drawText(ctx, a, d, pal, out) {
   const { rows, total } = layout(ctx, a, d);
@@ -265,7 +276,7 @@ export async function exportPng(t, d, logo, url) {
 export function defaults(t, ev, keep) {
   return {
     templateId: t.id, font: t.fonts.includes(keep?.font) ? keep.font : t.font, palette: t.palettes.some((p) => p.id === keep?.palette) ? keep.palette : t.palette,
-    arrangement: t.arrangements[0].id, photo: keep?.photo || null, caps: !!keep?.caps,
+    arrangement: t.arrangements[0].id, photo: keep?.photo || null, caps: !!keep?.caps, scale: { names: 1, date: 1, ...keep?.scale },
     text: keep?.text || { ...autoText(ev), caption: '' },
   };
 }

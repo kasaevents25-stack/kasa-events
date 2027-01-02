@@ -228,9 +228,11 @@ function editStep() {
   function text() {
     const d = state.design, roles = new Set((t.arrangements.find((a) => a.id === d.arrangement) || t.arrangements[0]).items.map((i) => i.role));
     const f = (k, label, max, extra) => h('label.field', h('span', label), h(`input${d.caps ? '.upper' : ''}`, { type: 'text', dir: 'auto', maxlength: max, value: d.text[k], autocomplete: 'off', oninput: (e) => edit(`t-${k}`, (x) => { const auto = k === 'names' && x.text.initials === toInitials(x.text.names); x.text[k] = e.target.value; if (auto) x.text.initials = toInitials(e.target.value); }), ...extra }));
+    const size = (k, label, max) => h('label.field.zoom.size', h('span', label), h('input', { type: 'range', min: '50', max: String(max), step: '2', value: String(Math.round((d.scale?.[k] || 1) * 100)), oninput: (e) => edit(`s-${k}`, (x) => { x.scale = { names: 1, date: 1, ...x.scale, [k]: e.target.value / 100 }; }) }));
     return [
       langBar(() => { stage.update(t, state.design); paint(); }),
-      roles.has('initials') ? f('initials', 'ראשי תיבות', 12) : f('names', 'שמות', 80), f('date', 'תאריך', 40), f('caption', 'כיתוב קצר (לא חובה)', 90, { placeholder: 'למשל: מתחתנים' }),
+      roles.has('initials') ? f('initials', 'ראשי תיבות', 12) : f('names', 'שמות', 80), size('names', roles.has('initials') ? 'גודל ראשי התיבות' : 'גודל השמות', 170),
+      f('date', 'תאריך', 40), size('date', 'גודל התאריך', 200), f('caption', 'כיתוב קצר (לא חובה)', 90, { placeholder: 'למשל: מתחתנים' }),
       t.arrangements.length > 1 && h('fieldset.opts', h('legend', 'סידור'), t.arrangements.map((a) => h('button.chip', { type: 'button', 'aria-pressed': String(a.id === d.arrangement), onclick: () => { edit('arr', (x) => { x.arrangement = a.id; }); paint(); } }, a.name))),
     ];
   }

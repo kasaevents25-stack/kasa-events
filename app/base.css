@@ -108,6 +108,7 @@ h2{font-size:1rem;margin:22px 0 4px}
 .swatch{display:grid;justify-items:center;gap:4px;min-width:58px;min-height:60px;font-size:.84rem;color:var(--muted)}.sw{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);outline:2px solid transparent;outline-offset:3px}.swatch[aria-pressed=true] .sw{outline-color:var(--gold)}.swatch[aria-pressed=true]{color:var(--gold-light)}
 input[type=range]{accent-color:var(--gold);width:100%;min-height:44px;background:none!important;border:0!important;padding:0!important}.zoom{grid-template-columns:auto 1fr;align-items:center;gap:14px}
 .busy{position:absolute;inset:0;background:var(--black);display:grid;align-content:center;gap:12px;text-align:center;z-index:2}.bar{height:3px;background:var(--card-alt);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;width:35%;background:var(--gold);animation:slide 1.3s infinite ease-in-out}.known .bar i{animation:none;transition:width .2s}
+.size{margin-top:-8px}.size span{min-width:106px}
 @keyframes slide{from{transform:translateX(300%)}to{transform:translateX(-120%)}}
 .note{border:1px solid var(--gold-border);border-radius:12px;padding:12px 14px;font-size:.92rem}.note b{display:block}
 .sum{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:12px 0}.sum>div{display:grid;min-width:0;overflow-wrap:anywhere}.sum small{color:var(--muted)}.sum span{font-size:.92rem}
