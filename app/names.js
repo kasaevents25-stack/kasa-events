@@ -11,6 +11,8 @@ export function toInitials(names) {
   if (p.length < 2) { const m = t.match(/^(.+?)\s+ו-?(\S.*)$/); if (m) p = [m[1], m[2]]; }
   return p.length >= 2 ? `${first(p[0])} & ${first(p[1])}` : first(t);
 }
+/** Text as it is drawn. Capitals are a display choice, so turning them off restores what was typed. */
+export const shown = (d, s) => (d.caps ? s.toUpperCase() : s);
 export const formatDate = (iso) => (iso ? iso.split('-').reverse().join('.') : '');
 /** Language of the names as the customer wrote them in the details. */
 export const langOf = (ev) => (HEB.test(`${ev.name1}${ev.name2}`) || !/[a-z]/i.test(ev.name1) ? 'he' : 'en');

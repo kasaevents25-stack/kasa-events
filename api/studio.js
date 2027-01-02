@@ -101,7 +101,7 @@ async function bundle(ev, scope) {
 async function cleanState(raw, ev, query = q) {
   need(raw && typeof raw === 'object', 400, 'bad_request');
   const s = raw.song || {}, d = raw.design || null;
-  const out = { step: ['song', 'design', 'edit', 'review'].includes(raw.step) ? raw.step : 'song', song: null, design: null, lang: ['he', 'en'].includes(raw.lang) ? raw.lang : null, words: {} };
+  const out = { step: ['song', 'design', 'edit', 'review'].includes(raw.step) ? raw.step : 'song', song: null, design: null, lang: ['he', 'en'].includes(raw.lang) ? raw.lang : null, words: {}, caps: !!raw.caps };
   for (const l of ['he', 'en']) { const w = raw.words?.[l], names = str(w?.names, 80); if (names) out.words[l] = { names, initials: str(w.initials, 12) }; }
   const start = Math.round(num(s.start, 0, 5999, 0));
   if (s.mode === 'list' && uuid(s.songId)) {
@@ -121,7 +121,7 @@ async function cleanState(raw, ev, query = q) {
         font: t.fonts.includes(d.font) ? d.font : t.font,
         palette: t.palettes.some((p) => p.id === d.palette) ? d.palette : t.palette,
         arrangement: t.arrangements.some((a) => a.id === d.arrangement) ? d.arrangement : t.arrangements[0].id,
-        photo: null,
+        photo: null, caps: !!d.caps,
       };
       const p = d.photo;
       if (p) {

@@ -1,7 +1,7 @@
 // One renderer for everything: thumbnails, the live preview and the exported PNG.
 // It always draws on a 1080x1920 canvas; the preview is the same canvas scaled by CSS,
 // so what the customer sees and what is exported are the same pixels.
-import { autoText } from './names.js';
+import { autoText, shown } from './names.js';
 export const W = 1080, H = 1920;
 export const FONTS = {
   classic: { name: 'קלאסי', scale: 1, lh: 1.02 },
@@ -166,7 +166,7 @@ function layout(ctx, a, d) {
     rows = []; total = 0;
     for (const it of a.items) {
       if (it.role === 'rings') { rows.push({ it, h: it.size * 0.58 * k, size: it.size * k }); } else {
-        const s = (d.text[it.role] || '').trim();
+        const s = shown(d, (d.text[it.role] || '').trim());
         if (!s) continue;
         const room = it.role === 'date' && it.rule ? a.w - 200 : a.w;
         const t = fit(ctx, s, it, room, d.font, k);
@@ -265,7 +265,7 @@ export async function exportPng(t, d, logo, url) {
 export function defaults(t, ev, keep) {
   return {
     templateId: t.id, font: t.fonts.includes(keep?.font) ? keep.font : t.font, palette: t.palettes.some((p) => p.id === keep?.palette) ? keep.palette : t.palette,
-    arrangement: t.arrangements[0].id, photo: keep?.photo || null,
+    arrangement: t.arrangements[0].id, photo: keep?.photo || null, caps: !!keep?.caps,
     text: keep?.text || { ...autoText(ev), caption: '' },
   };
 }
