@@ -141,7 +141,7 @@ function songStep() {
       h('section', h('ul.list',
         h(`li.song${o.mode === 'other' ? '.on' : ''}`, h('div.song-row', h('label', { for: 's-other' }, h('input', { type: 'radio', name: 'song', id: 's-other', checked: o.mode === 'other', onchange: () => set({ mode: 'other', title: '', artist: '', link: '', start: 0 }) }), h('span.dot', icon('check')), h('span.song-t', 'שיר אחר'))),
           o.mode === 'other' && h('div.other', field('title', 'שם השיר', { maxlength: 120 }), field('artist', 'אמן', { maxlength: 120 }),
-            field('link', 'קישור לשיר (לא חובה)', { type: 'url', inputmode: 'url', dir: 'ltr', placeholder: 'https://', maxlength: 500, autocapitalize: 'off' }), h('p.hint', 'הקישור עוזר לנו לזהות את השיר. הוא לא מושמע כאן.'),
+            field('link', 'קישור לשיר (מומלץ)', { type: 'url', inputmode: 'url', dir: 'ltr', placeholder: 'https://', maxlength: 500, autocapitalize: 'off' }), h('p.hint', 'הקישור עוזר לנו לזהות את השיר. הוא לא מושמע כאן.'),
             timeField(() => song().start || 0, (v) => { state.song.start = v; changed(); }))),
         h(`li.song${o.mode === 'surprise' ? '.on' : ''}`, h('div.song-row', h('label', { for: 's-sur' }, h('input', { type: 'radio', name: 'song', id: 's-sur', checked: o.mode === 'surprise', onchange: () => set({ mode: 'surprise' }) }), h('span.dot', icon('check')), h('span.song-t', 'נשמח שתבחרו עבורנו')))))),
     ].filter(Boolean));
