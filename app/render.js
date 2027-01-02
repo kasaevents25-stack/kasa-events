@@ -189,22 +189,22 @@ function layout(ctx, a, d) {
   for (let n = 0; n < 40 && r.total > room && k.names > 0.3; n++) { k.names *= 0.95; r = rowsOf(ctx, a, d, k); }
   return r;
 }
-function drawText(ctx, a, d, pal, out) {
+function drawText(ctx, a, d, pal, out, paint = true) {
   const { rows, total } = layout(ctx, a, d);
   let y = a.anchor === 'bottom' ? a.y - total : a.y - total / 2;
   for (const r of rows) {
     y += r.gap;
-    if (r.it.role === 'rings') { rings(ctx, a.x, y + r.h / 2, r.size, pal.accent === '#FFFFFF' ? '#E9E9E9' : pal.accent); y += r.h; continue; }
+    if (r.it.role === 'rings') { out.push({ role: 'rings', l: a.x - r.size / 2, r: a.x + r.size / 2, t: y, b: y + r.h }); if (paint) rings(ctx, a.x, y + r.h / 2, r.size, pal.accent === '#FFFFFF' ? '#E9E9E9' : pal.accent); y += r.h; continue; }
     ctx.font = `${r.size}px "Design ${d.font}"`; ctx.direction = r.dir; ctx.textAlign = a.align; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = pal.text;
     ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 1;
     r.lines.forEach((l, i) => {
       const by = y + r.lh * i + r.lh * 0.78;
-      ctx.fillText(l, a.x, by);
+      if (paint) ctx.fillText(l, a.x, by);
       const m = ctx.measureText(l);
       out.push({ role: r.it.role, l: a.x - m.actualBoundingBoxLeft, r: a.x + m.actualBoundingBoxRight, t: by - m.actualBoundingBoxAscent, b: by + m.actualBoundingBoxDescent, size: r.size });
     });
-    if (r.it.rule && a.align === 'center') {
+    if (paint && r.it.rule && a.align === 'center') {
       const half = width(ctx, r.lines[0]) / 2 + 26, cy = y + r.lh * 0.5, len = Math.min(96, a.w / 2 - half);
       ctx.strokeStyle = pal.accent; ctx.lineWidth = 2.5; ctx.beginPath();
       if (len > 12) { ctx.moveTo(a.x - half, cy); ctx.lineTo(a.x - half - len, cy); ctx.moveTo(a.x + half, cy); ctx.lineTo(a.x + half + len, cy); ctx.stroke(); }
@@ -234,26 +234,53 @@ export async function prepare(t, d, logo, url, opt = {}) {
   await Promise.all(jobs);
   return res;
 }
-/** Draws on a cleared 1080x1920 context and returns the boxes of every text line (used for checks). */
+const union = (l) => l.reduce((a, b) => ({ l: Math.min(a.l, b.l), t: Math.min(a.t, b.t), r: Math.max(a.r, b.r), b: Math.max(a.b, b.b) }));
+const shift = (b, m) => ({ ...b, l: b.l + m.x, r: b.r + m.x, t: b.t + m.y, b: b.b + m.y });
+/** Keeps moved parts inside the frame. Zero is always allowed, so unmoved designs never change. */
+function inside(m, b, M = 26) {
+  const c = (v, lo, hi) => Math.min(Math.max(0, hi), Math.max(Math.min(0, lo), v));
+  return { x: Math.round(c(m?.x || 0, M - b.l, W - M - b.r)), y: Math.round(c(m?.y || 0, M - b.t, H - M - b.b)) };
+}
+/**
+ * Draws on a cleared 1080x1920 context and returns the boxes of every text line.
+ * d.move.text moves the text alone; d.move.all moves text, photo and ornament as one group.
+ * The logo and a full-frame border always stay in place.
+ */
 export function draw(ctx, t, d, logo, res, opt = {}) {
-  const out = [];
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high';
-  const { arr, pal } = pick(t, d), box = photoBox(t, d), o = t.ornament;
-  const asset = () => { const a = t.asset, s = Math.min(a.w / res.asset.width, a.h / res.asset.height), w = res.asset.width * s, h = res.asset.height * s; ctx.drawImage(res.asset, a.x + (a.w - w) / 2, a.y + (a.h - h) / 2, w, h); };
-  if (res.asset && !t.asset.above) asset();
-  if (box) {
-    if (res.photo) drawPhoto(ctx, res.photo, box, d.photo, d.photo.useCut && !!d.photo.cut, pal.accent);
-    else if (opt.placeholder && res.sample) drawPhoto(ctx, res.sample, box, { x: 0, y: 0, s: 1 }, true, pal.accent);
-    else if (opt.placeholder) placeholder(ctx, box, pal);
+  const { arr, pal } = pick(t, d), box = photoBox(t, d), o = t.ornament, as = t.asset;
+  const words = (out, paint) => {
+    drawText(ctx, arr, d, pal, out, paint);
+    if (arr.below) drawText(ctx, { h: 60, anchor: 'middle', align: 'center', x: arr.below.x, y: arr.below.y, w: arr.below.w, items: [{ ...arr.below.item, lines: 1 }] }, d, pal, out, paint);
+    return out;
+  };
+  const img = res.photo || (opt.placeholder && res.sample), cut = res.photo ? d.photo.useCut && !!d.photo.cut : true, p = res.photo ? d.photo : { x: 0, y: 0, s: 1 };
+  // What belongs to the group, and where it is before moving
+  const flat = words([], false), parts = []; let photo = null;
+  if (box && (img || opt.placeholder)) {
+    photo = { l: box.x, t: box.y, r: box.x + box.w, b: box.y + box.h };
+    if (img && cut && box.shape !== 'circle') { const q = photoRect(img, box, p, true); photo = { l: Math.max(photo.l, q.x), t: Math.max(photo.t, q.y), r: Math.min(photo.r, q.x + q.w), b: Math.min(photo.b, q.y + q.h) }; }
+    parts.push(photo);
   }
-  if (o) {
-    const f = { dust, leaves, border }[o.kind];
-    if (f) ctx.drawImage(cached(JSON.stringify([o, pal.accent]), (x) => f(x, o, pal.accent)), 0, 0);
-  }
-  if (res.asset && t.asset.above) asset();
-  drawText(ctx, arr, d, pal, out);
-  if (arr.below) drawText(ctx, { h: 60, anchor: 'middle', align: 'center', x: arr.below.x, y: arr.below.y, w: arr.below.w, items: [{ ...arr.below.item, lines: 1 }] }, d, pal, out);
+  const fixedAsset = as && as.w >= 1000 && as.h >= 1700;
+  if (o && o.kind !== 'border') { const q = o.size * 0.56; parts.push({ l: o.x - q, r: o.x + q, t: o.y - q, b: o.y + q }); }
+  if (res.asset && !fixedAsset) parts.push({ l: as.x, t: as.y, r: as.x + as.w, b: as.y + as.h });
+  const mt = flat.length ? inside(d.move?.text, union(flat)) : { x: 0, y: 0 };
+  const all = flat.map((b) => shift(b, mt)).concat(parts), ma = all.length ? inside(d.move?.all, union(all)) : { x: 0, y: 0 };
+  const at = (m, fn) => { ctx.save(); ctx.translate(m.x, m.y); fn(); ctx.restore(); }, still = { x: 0, y: 0 };
+  const asset = () => at(fixedAsset ? still : ma, () => { const k = Math.min(as.w / res.asset.width, as.h / res.asset.height), w = res.asset.width * k, h = res.asset.height * k; ctx.drawImage(res.asset, as.x + (as.w - w) / 2, as.y + (as.h - h) / 2, w, h); });
+
+  if (res.asset && !as.above) asset();
+  if (box) at(ma, () => { if (img) drawPhoto(ctx, img, box, p, cut, pal.accent); else if (opt.placeholder) placeholder(ctx, box, pal); });
+  const f = o && { dust, leaves, border }[o.kind];
+  if (f) at(o.kind === 'border' ? still : ma, () => ctx.drawImage(cached(JSON.stringify([o, pal.accent]), (x) => f(x, o, pal.accent)), 0, 0));
+  if (res.asset && as.above) asset();
+  const mw = { x: ma.x + mt.x, y: ma.y + mt.y };
+  let out; at(mw, () => { out = words([], true); });
   if (res.logo) { const w = logo.w, h = (w * res.logo.height) / res.logo.width; ctx.drawImage(res.logo, logo.x - w / 2, logo.y - h / 2, w, h); }
+  out = out.map((b) => shift(b, mw));
+  out.move = { text: mt, all: ma };
+  out.areas = { text: out.length ? union(out) : null, all: all.length ? shift(union(all), ma) : null, photo: photo && shift(photo, ma) };
   return out;
 }
 function placeholder(ctx, b, pal) {
