@@ -87,7 +87,7 @@ export const SONGS = [
 ];
 
 export const SETTINGS = {
-  logo: { fileId: null, x: 540, y: 160, w: 220 },
+  logo: { fileId: 'dk-logo', x: 540, y: 165, w: 250 },
   demo: { fileId: null },
   message: 'היי {names}! 🎉\nהכנו לכם עמוד אישי לבחירת השיר והעיצוב של סרטוני ה-360 באירוע שלכם:\n{link}\n\nהקישור אישי, אז כדאי לא להעביר אותו הלאה. הכל נשמר אוטומטית ואפשר לחזור בכל רגע.\nKasa Events',
 };

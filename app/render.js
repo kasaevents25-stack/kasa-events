@@ -208,12 +208,16 @@ export const pick = (t, d) => ({ arr: t.arrangements.find((a) => a.id === d.arra
 export const photoBox = (t, d) => pick(t, d).arr.photo || t.photo;
 export const photoId = (p) => (p ? (p.useCut && p.cut ? p.cut : p.source || p.cut) : null);
 
+/** Example photo for previews only. It is never loaded for an exported file. */
+export const sample = { url: null, couple: '/app/brand/sample-couple.webp' };
+
 /** Loads everything the design needs. Throws if something is missing, so a half-loaded file is never exported. */
-export async function prepare(t, d, logo, url) {
-  const res = { photo: null, asset: null, logo: null };
+export async function prepare(t, d, logo, url, opt = {}) {
+  const res = { sample: null, photo: null, asset: null, logo: null };
   const get = async (id) => { const u = url(id); if (!u) throw new Error('image'); return loadImage(u); };
   const jobs = [loadFont(d.font)];
   if (t.photo && photoId(d.photo)) jobs.push(get(photoId(d.photo)).then((i) => { res.photo = i; }));
+  else if (t.photo && opt.placeholder && sample.url) jobs.push(loadImage(sample.url).then((i) => { res.sample = i; }, () => {}));
   if (t.asset?.fileId) jobs.push(get(t.asset.fileId).then((i) => { res.asset = i; }));
   if (logo?.fileId) jobs.push(get(logo.fileId).then((i) => { res.logo = i; }));
   await Promise.all(jobs);
@@ -228,6 +232,7 @@ export function draw(ctx, t, d, logo, res, opt = {}) {
   if (res.asset && !t.asset.above) asset();
   if (box) {
     if (res.photo) drawPhoto(ctx, res.photo, box, d.photo, d.photo.useCut && !!d.photo.cut, pal.accent);
+    else if (opt.placeholder && res.sample) drawPhoto(ctx, res.sample, box, { x: 0, y: 0, s: 1 }, true, pal.accent);
     else if (opt.placeholder) placeholder(ctx, box, pal);
   }
   if (o) {

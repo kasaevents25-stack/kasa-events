@@ -363,7 +363,7 @@ const own = {
   },
   async setting(c) {
     const b = await body(c.req), s = await settings(true);
-    if (b.logo) await setSetting('logo', { fileId: b.logo.fileId === undefined ? s.logo.fileId : uuid(b.logo.fileId), x: num(b.logo.x, 0, 1080, 540), y: num(b.logo.y, 0, 1920, 160), w: num(b.logo.w, 40, 900, 220) });
+    if (b.logo) await setSetting('logo', { fileId: b.logo.fileId === undefined ? s.logo.fileId : Object.hasOwn(files.BUILTIN, b.logo.fileId) ? b.logo.fileId : uuid(b.logo.fileId), x: num(b.logo.x, 0, 1080, 540), y: num(b.logo.y, 0, 1920, 160), w: num(b.logo.w, 40, 900, 220) });
     if (b.demo) await setSetting('demo', { fileId: uuid(b.demo.fileId) });
     if (typeof b.message === 'string') { need(b.message.includes('{link}'), 400, 'link_missing'); await setSetting('message', str(b.message, 1500)); }
     return { ok: 1 };

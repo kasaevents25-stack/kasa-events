@@ -1,5 +1,5 @@
 import { h, fill, icon, api, ApiError, dialog, toast, mmss, player, readPhoto } from './ui.js';
-import { FONTS, defaults, exportPng } from './render.js';
+import { FONTS, sample, defaults, exportPng } from './render.js';
 import { TWO, TYPES, joinNames, formatDate } from './names.js';
 import { createStage, thumb } from './stage.js';
 
@@ -14,6 +14,14 @@ const btn = (label, fn, cls = '.ghost') => h(`button.btn${cls}`, { type: 'button
 const pair = (e) => (e.name1 ? joinNames(e.name1, e.name2) : `אירוע חדש #${e.num}`);
 const linkOf = (token) => `${location.origin}/my-event#${token}`;
 let me;
+sample.url = sample.couple;
+/** Cuts empty transparent margins, so the logo's size and position refer to the logo itself. */
+function trim(c) {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let l = c.width, t = c.height, r = 0, b = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 8) { const p = (i - 3) / 4, x = p % c.width, y = (p / c.width) | 0; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+  if (r <= l || b <= t) return c;
+  const o = document.createElement('canvas'); o.width = r - l + 1; o.height = b - t + 1; o.getContext('2d').drawImage(c, -l, -t); return o;
+}
 
 function shell(tab, ...kids) {
   player.stop();
@@ -186,7 +194,7 @@ async function setup() {
   const range = (label, k, lo, hi) => { const out = h('output', String(logo[k])); return h('label.range', label, h('input', { type: 'range', min: lo, max: hi, value: String(logo[k]), oninput: (e) => { logo[k] = +e.target.value; out.textContent = e.target.value; show(); }, onchange: () => put({ logo }).catch((e) => toast(msg(e), true)) }), out); };
   const text = h('textarea', { rows: 8, value: L.message, maxlength: 1500 });
   shell('settings', h('h1', 'לוגו, סרטון והודעה'), h('div.two', h('div.look', stage.el), h('div',
-    h('h2', 'הלוגו'), h('p.hint', 'PNG עם רקע שקוף. הלקוח רואה אותו ולא יכול להזיז או לשנות.'), h('div.acts', filePick('logo', L.logo.fileId ? 'החלפת לוגו' : 'העלאת לוגו', 'image/png,image/webp', async (f) => { const r = await readPhoto(f, 1600); if (!r.alpha && !await dialog('ללוגו הזה יש רקע', 'בקובץ אין שקיפות, ולכן יופיע מלבן מסביב ללוגו. עדיף PNG שקוף.', [['להשתמש בכל זאת', true], ['ביטול', false]])) return; const png = r.alpha ? r.blob : await new Promise((ok) => r.canvas.toBlob(ok, 'image/png')); const u = await call('own/image', { raw: png }); await put({ logo: { ...logo, fileId: u.id } }); await setup(); })),
+    h('h2', 'הלוגו'), h('p.hint', 'PNG עם רקע שקוף. הלקוח רואה אותו ולא יכול להזיז או לשנות.'), h('div.acts', filePick('logo', L.logo.fileId ? 'החלפת לוגו' : 'העלאת לוגו', 'image/png,image/webp', async (f) => { const r = await readPhoto(f, 1600); if (!r.alpha && !await dialog('ללוגו הזה יש רקע', 'בקובץ אין שקיפות, ולכן יופיע מלבן מסביב ללוגו. עדיף PNG שקוף.', [['להשתמש בכל זאת', true], ['ביטול', false]])) return; const png = await new Promise((ok) => (r.alpha ? trim(r.canvas) : r.canvas).toBlob(ok, 'image/png')); const u = await call('own/image', { raw: png }); await put({ logo: { ...logo, fileId: u.id } }); await setup(); })),
     logo.fileId && [range('גודל', 'w', 60, 700), range('ימין-שמאל', 'x', 60, 1020), range('גובה במסך', 'y', 60, 1860)],
     h('h2', 'סרטון הדגמה'), h('p.hint', 'MP4 אנכי (9:16) בלי לוגו ובלי כיתוב, עד 60MB. עדיף 5–15 שניות.'), h('div.acts', filePick('demo', L.demo ? 'החלפת הסרטון' : 'העלאת סרטון', '.mp4,video/mp4', async (f, p) => { await checkVideo(f); const r = await sendMedia('demo', f, p); await put({ demo: { fileId: r.id } }); await setup(); }), L.demo && btn('הסרה', async () => { await put({ demo: { fileId: null } }); await setup(); })),
     h('h2', 'ההודעה ללקוח בוואטסאפ'), h('label.field', '{link} מוחלף בקישור. {names} מוחלף בשמות, ואם הלקוח עוד לא מילא אותם הוא פשוט לא מופיע.', text), h('div.acts', btn('שמירת ההודעה', async () => { await put({ message: text.value }); me.message = text.value; }, '.gold')))));
