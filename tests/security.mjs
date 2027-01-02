@@ -37,9 +37,9 @@ ok('correction updates the design', tx.names === 'נועה וגיל' && tx.initi
 await call('ev/save', { key: A.token, body: { rev: 3, state: { design: des({ ...tx, names: 'Noa & Gil' }) } } });
 u = (await fill(A.token, 4, { name1: 'נועם', name2: 'גיל', date: '2027-06-02' })).j; ok('hand-written names are kept', u.event.state.design.text.names === 'Noa & Gil' && u.kept[0] === 'names');
 await call('ev/save', { key: A.token, body: { rev: 5, state: {} } });
-await call('ev/save', { key: A.token, body: { rev: 6, state: { lang: 'en', words: { en: { names: 'Noam & Gil', initials: 'N & G', x: 1 }, he: { names: 'נועם וגיל', initials: 'נ & ג' }, fr: { names: 'x' } } } } });
+await call('ev/save', { key: A.token, body: { rev: 6, state: { lang: 'en', caps: 'yes', words: { en: { names: 'Noam & Gil', initials: 'N & G', x: 1 }, he: { names: 'נועם וגיל', initials: 'נ & ג' }, fr: { names: 'x' } } } } });
 u = (await fill(A.token, 7, { name1: 'נועה', name2: 'גיל', date: '2027-06-02' })).j.event.state;
-ok('only known languages kept; a correction refreshes its own language', u.lang === 'en' && JSON.stringify(u.words) === JSON.stringify({ en: { names: 'Noam & Gil', initials: 'N & G' } }));
+ok('only known languages kept; a correction refreshes its own language', u.lang === 'en' && u.caps === true && JSON.stringify(u.words) === JSON.stringify({ en: { names: 'Noam & Gil', initials: 'N & G' } }));
 const R = { [A.id]: 8, [C.id]: 1 };
 ok('wrong key refused', (await call('ev/get', { key: 'A'.repeat(32) })).s === 404);
 ok('event id is not a key', (await call('ev/get', { key: A.id })).s === 404);

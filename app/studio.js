@@ -1,6 +1,6 @@
 import { h, fill, icon, api, ApiError, dialog, toast, mmss, player, readPhoto } from './ui.js';
 import { FONTS, sample, defaults, exportPng } from './render.js';
-import { TWO, TYPES, joinNames, formatDate } from './names.js';
+import { TWO, TYPES, joinNames, formatDate, shown } from './names.js';
 import { createStage, thumb } from './stage.js';
 
 const root = document.getElementById('app');
@@ -100,7 +100,7 @@ async function event(id) {
     e.name1 && h('h2', 'הבחירות של הלקוח'),
     e.name1 && h('div.two', stage ? h('div.look', stage.el) : h('p.empty', 'עוד לא נבחר עיצוב.'), h('div',
       h('div.sum', h('div', h('small', 'שיר'), h('b', h('bdi', songText)), song && song.mode !== 'surprise' && h('span', 'תחילת הקטע: ', h('bdi', { dir: 'ltr' }, mmss(song.start || 0))), song?.link && h('a.link', { href: song.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, 'פתיחת הקישור ששלחו'))),
-      design && t && h('div.sum', h('div', h('small', 'עיצוב'), h('b', t.name), h('span', h('bdi', design.text.names)), h('span', h('bdi', design.text.date)), design.text.caption && h('span', h('bdi', design.text.caption)), h('span', `${FONTS[design.font].name} · ${t.palettes.find((p) => p.id === design.palette)?.name}`))),
+      design && t && h('div.sum', h('div', h('small', 'עיצוב'), h('b', t.name), h('span', h('bdi', shown(design, design.text.names))), h('span', h('bdi', design.text.date)), design.text.caption && h('span', h('bdi', shown(design, design.text.caption))), h('span', `${FONTS[design.font].name} · ${t.palettes.find((p) => p.id === design.palette)?.name}`))),
       e.status === 'awaiting_processing' && h('div.note', h('b', 'הלקוח ביקש שתסירו את הרקע'), 'הורידו את תמונת המקור למטה, הסירו רקע, והעלו כאן PNG שקוף.'),
       h('div.acts',
         e.status === 'submitted' && btn('אישור סופי', post('own/approve'), '.gold'),
