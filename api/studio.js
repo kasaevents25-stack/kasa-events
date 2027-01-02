@@ -121,7 +121,7 @@ async function cleanState(raw, ev, query = q) {
         font: t.fonts.includes(d.font) ? d.font : t.font,
         palette: t.palettes.some((p) => p.id === d.palette) ? d.palette : t.palette,
         arrangement: t.arrangements.some((a) => a.id === d.arrangement) ? d.arrangement : t.arrangements[0].id,
-        photo: null, caps: !!d.caps,
+        photo: null, caps: !!d.caps, scale: { names: num(d.scale?.names, 0.5, 1.7, 1), date: num(d.scale?.date, 0.5, 2, 1) },
       };
       const p = d.photo;
       if (p) {
