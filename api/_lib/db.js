@@ -1,7 +1,7 @@
 // Postgres access. Tables are created on first use, so no manual migration is needed.
 import pg from 'pg';
 import { randomBytes } from 'node:crypto';
-import { TEMPLATES, MORE, NEW_FONTS, SONGS, SETTINGS } from './seed.js';
+import { TEMPLATES, MORE, NEW_FONTS, FONTS_6, SONGS, SETTINGS } from './seed.js';
 
 const url = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
 export const configured = !!url;
@@ -42,6 +42,9 @@ alter table ks_events add column if not exists create_key text;
 create unique index if not exists ks_events_ck on ks_events(create_key);
 `;
 
+/** Switches new fonts on in every template and keeps the owner's other choices. */
+const addFonts = (c, fonts) => c.query(`update ks_templates set data=jsonb_set(data,'{fonts}',(data->'fonts')||(select coalesce(jsonb_agg(f),'[]') from jsonb_array_elements($1::jsonb) f where not data->'fonts' @> f))`, [JSON.stringify(fonts)]);
+
 async function init() {
   const local = /@(localhost|127\.0\.0\.1)/.test(url);
   pool = new pg.Pool({ connectionString: url, max: 4, idleTimeoutMillis: 10000, connectionTimeoutMillis: 8000, ssl: local ? false : undefined });
@@ -77,9 +80,13 @@ async function init() {
     }
     if (ver < 5) {
       // More designs and fonts. The owner's own changes to existing templates stay as they are.
-      await c.query(`update ks_templates set data=jsonb_set(data,'{fonts}',(data->'fonts')||(select coalesce(jsonb_agg(f),'[]') from jsonb_array_elements($1::jsonb) f where not data->'fonts' @> f))`, [JSON.stringify(NEW_FONTS)]);
+      await addFonts(c, NEW_FONTS);
       for (const t of MORE) await c.query('insert into ks_templates(id,data,sort) values($1,$2,(select coalesce(max(sort),0)+1 from ks_templates)) on conflict(id) do nothing', [t.id, JSON.stringify(t)]);
       await c.query("update ks_settings set value='5' where key='schema'");
+    }
+    if (ver < 6) {
+      await addFonts(c, FONTS_6);
+      await c.query("update ks_settings set value='6' where key='schema'");
     }
     await c.query('commit');
   } catch (e) {

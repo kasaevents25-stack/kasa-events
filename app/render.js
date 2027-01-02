@@ -4,19 +4,31 @@
 import { autoText, shown } from './names.js';
 export const W = 1080, H = 1920;
 export const FONTS = {
-  classic: { name: 'קלאסי', scale: 1, lh: 1.02 },
-  elegant: { name: 'מלכותי', scale: 0.84, lh: 1.12 },
-  script: { name: 'כתב יד', scale: 1.06, lh: 1.05 },
-  clean: { name: 'נקי', scale: 0.84, lh: 1.14 },
-  soft: { name: 'עגול', scale: 0.84, lh: 1.14 },
-  story: { name: 'סיפורי', scale: 0.88, lh: 1.14 },
-  romantic: { name: 'רומנטי', scale: 1, lh: 1.12 },
-  flow: { name: 'זורם', scale: 0.98, lh: 1.1 },
-  thin: { name: 'עדין', scale: 0.9, lh: 1.14 },
-  bold: { name: 'בולט', scale: 0.84, lh: 1.14 },
-  drawn: { name: 'מאויר', scale: 1.3, lh: 1 },
-  tall: { name: 'גבוה', scale: 1.3, lh: 0.98 },
+  classic: { group: 'c', name: 'קלאסי', scale: 1, lh: 1.02 },
+  elegant: { group: 'c', name: 'מלכותי', scale: 0.84, lh: 1.12 },
+  script: { group: 'h', name: 'כתב יד', scale: 1.06, lh: 1.05 },
+  clean: { group: 'n', name: 'נקי', scale: 0.84, lh: 1.14 },
+  soft: { group: 'n', name: 'עגול', scale: 0.84, lh: 1.14 },
+  story: { group: 'c', name: 'סיפורי', scale: 0.88, lh: 1.14 },
+  romantic: { group: 'h', name: 'רומנטי', scale: 1, lh: 1.12 },
+  flow: { group: 'h', name: 'זורם', scale: 0.98, lh: 1.1 },
+  thin: { group: 'n', name: 'עדין', scale: 0.9, lh: 1.14 },
+  bold: { group: 'f', name: 'בולט', scale: 0.84, lh: 1.14 },
+  drawn: { group: 'h', name: 'מאויר', scale: 1.3, lh: 1 },
+  tall: { group: 'f', name: 'גבוה', scale: 1.3, lh: 0.98 },
+  fashion: { group: 'c', name: 'אופנתי', scale: 0.92, lh: 1.14 },
+  french: { group: 'c', name: 'צרפתי', scale: 0.98, lh: 1.12 },
+  drama: { group: 'c', name: 'דרמטי', scale: 0.88, lh: 1.12 },
+  noble: { group: 'h', name: 'אצילי', scale: 1, lh: 1.14 },
+  personal: { group: 'h', name: 'אישי', scale: 1.04, lh: 1.12 },
+  modern: { group: 'n', name: 'מודרני', scale: 0.8, lh: 1.16 },
+  retro: { group: 'n', name: 'רטרו', scale: 0.88, lh: 1.14 },
+  joy: { group: 'n', name: 'שמח', scale: 0.88, lh: 1.14 },
+  sport: { group: 'f', name: 'ספורטיבי', scale: 0.78, lh: 1.16 },
+  party: { group: 'f', name: 'מסיבה', scale: 0.76, lh: 1.18 },
+  digital: { group: 'f', name: 'דיגיטלי', scale: 1.16, lh: 1.04 },
 };
+export const FONT_GROUPS = { c: 'קלאסי ואלגנטי', h: 'כתב יד', n: 'נקי ומודרני', f: 'בולט ומסיבתי' };
 const SAMPLE = 'אבגשלAbgS&31.12.2026';
 export const canvas = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const HEB = /[\u0590-\u05ff]/;
