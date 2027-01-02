@@ -4,14 +4,20 @@ import { canvas, draw, photoId, prepare } from './render.js';
 export function createStage({ demo, logo, url, note = true }) {
   const cv = canvas(), ctx = cv.getContext('2d');
   cv.className = 'art'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'תצוגה מקדימה של העיצוב על הסרטון');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let video = null, btn = null;
   if (demo) {
-    video = h('video', { playsinline: '', loop: true, preload: 'auto' }); video.muted = true; video.setAttribute('muted', ''); video.src = demo;
-    btn = h('button.round', { type: 'button', onclick: () => (video.paused ? video.play().catch(() => {}) : video.pause()) });
-    const p = () => { btn.replaceChildren(icon(video.paused ? 'play' : 'pause')); btn.setAttribute('aria-label', video.paused ? 'הפעלת הסרטון' : 'עצירת הסרטון'); };
-    video.addEventListener('play', p); video.addEventListener('pause', p); p();
-    if (!calm) video.play?.().catch(() => {});
+    video = h('video', { playsinline: '', autoplay: '', loop: true, preload: 'auto', poster: demo.endsWith('/dk-loop.mp4') ? demo.replace('.mp4', '.jpg') : null }); video.muted = true; video.setAttribute('muted', ''); video.src = demo;
+    // It starts by itself. Phones refuse that for a video that is not on the page yet, or in battery saving mode,
+    // so it is tried again when it is ready, when the page returns, and on the first touch anywhere.
+    let stopped = false, blocked = false;
+    btn = h('button.round', { type: 'button', onclick: () => { stopped = !video.paused; if (stopped) video.pause(); else video.play().catch(() => {}); show(); } });
+    const show = () => { const off = video.paused && (stopped || blocked); btn.replaceChildren(icon(off ? 'play' : 'pause')); btn.setAttribute('aria-label', off ? 'הפעלת הסרטון' : 'עצירת הסרטון'); };
+    const start = () => { if (stopped || !video.paused || !video.isConnected) return; video.play().then(() => { blocked = false; show(); }, (e) => { blocked = e.name === 'NotAllowedError'; show(); }); };
+    for (const n of ['play', 'pause']) video.addEventListener(n, show);
+    for (const n of ['loadeddata', 'canplay']) video.addEventListener(n, start);
+    const off = new AbortController(), again = (e) => { if (!video.isConnected) return off.abort(); if (!btn.contains(e.target)) start(); };
+    requestAnimationFrame(() => { start(); for (const n of ['touchend', 'click', 'visibilitychange']) document.addEventListener(n, again, { capture: true, passive: true, signal: off.signal }); });
+    show();
   }
   const grow = h('button.round', { type: 'button', 'aria-label': 'הגדלת התצוגה', onclick: () => { const big = box.classList.toggle('big'); grow.replaceChildren(icon(big ? 'close' : 'grow')); grow.setAttribute('aria-label', big ? 'סגירת התצוגה המוגדלת' : 'הגדלת התצוגה'); } }, icon('grow'));
   const example = h('span.example', { hidden: true }, 'תמונה להמחשה');
