@@ -8,7 +8,8 @@ const PALETTES = [
   { id: 'rose', name: 'רוז', text: '#F8E4DC', accent: '#D9A08B' },
 ];
 export const NEW_FONTS = ['story', 'romantic', 'flow', 'thin', 'bold', 'drawn', 'tall'];
-const FONTS = ['classic', 'elegant', 'script', 'clean', 'soft', ...NEW_FONTS];
+export const FONTS_6 = ['fashion', 'french', 'drama', 'noble', 'personal', 'modern', 'retro', 'joy', 'sport', 'party', 'digital'];
+const FONTS = ['classic', 'elegant', 'script', 'clean', 'soft', ...NEW_FONTS, ...FONTS_6];
 const base = (o) => ({ fonts: FONTS, palettes: PALETTES, font: 'classic', palette: 'white-gold', asset: null, photo: null, ornament: null, ...o });
 const names = (size, lines = 2) => ({ role: 'names', size, lines });
 const initials = (size) => ({ role: 'initials', size, lines: 1 });
