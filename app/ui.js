@@ -18,7 +18,7 @@ export function h(tag, props, ...kids) {
 export const fill = (el, ...kids) => el.replaceChildren(...kids.flat(4).filter((c) => c != null && c !== false && c !== ''));
 const P = {
   play: 'M8 5.5v13l11-6.5z', pause: 'M7 5h3.6v14H7zM13.4 5H17v14h-3.6z', check: 'M5 12.5l4.6 4.5L19 7.5', back: 'M9 5l7 7-7 7', next: 'M15 5l-7 7 7 7', undo: 'M9 7L4 12l5 5M4 12h10a5 5 0 010 10h-2',
-  image: 'M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 9.5h.01', grow: 'M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6', close: 'M6 6l12 12M18 6L6 18', note: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM19 16a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z', star: 'M12 4l2.3 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.8 2.7 1.1-5.4-4-3.7 5.4-.6z', plus: 'M12 5v14M5 12h14',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 9.5h.01', grow: 'M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6', resize: 'M13 4h7v7M11 20H4v-7M20 4L4 20', close: 'M6 6l12 12M18 6L6 18', note: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM19 16a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z', star: 'M12 4l2.3 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.8 2.7 1.1-5.4-4-3.7 5.4-.6z', plus: 'M12 5v14M5 12h14',
 };
 export function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');

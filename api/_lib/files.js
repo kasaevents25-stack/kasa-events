@@ -63,7 +63,7 @@ export async function respond(file, download) {
 const mac = (secret, s) => createHmac('sha256', secret).update(s).digest('base64url');
 /** scope is "a" for the owner, or "<event id>.<link fingerprint>" so a revoked link also stops its files. */
 /** Public brand files that ship with the site. They need no signature. */
-export const BUILTIN = { 'dk-logo': '/app/brand/dk-logo.png', 'dk-demo': '/app/brand/dk-demo.mp4' };
+export const BUILTIN = { 'dk-logo': '/app/brand/dk-logo.png', 'dk-demo': '/app/brand/dk-loop.mp4' };
 export function signedUrl(secret, id, scope) {
   if (!id) return null;
   if (Object.hasOwn(BUILTIN, id)) return BUILTIN[id];
