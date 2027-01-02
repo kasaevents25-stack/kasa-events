@@ -121,7 +121,7 @@ async function cleanState(raw, ev, query = q) {
         font: t.fonts.includes(d.font) ? d.font : t.font,
         palette: t.palettes.some((p) => p.id === d.palette) ? d.palette : t.palette,
         arrangement: t.arrangements.some((a) => a.id === d.arrangement) ? d.arrangement : t.arrangements[0].id,
-        move: Object.fromEntries(['all', 'text'].map((k) => [k, { x: Math.round(num(d.move?.[k]?.x, -1080, 1080, 0)), y: Math.round(num(d.move?.[k]?.y, -1920, 1920, 0)) }])),
+        move: Object.fromEntries(['all', 'text', 'names', 'date', 'photo'].map((k) => [k, { ...(k === 'photo' && { s: num(d.move?.photo?.s, 0.3, 3, 1) }), x: Math.round(num(d.move?.[k]?.x, -1080, 1080, 0)), y: Math.round(num(d.move?.[k]?.y, -1920, 1920, 0)) }])),
         photo: null, caps: !!d.caps, scale: { names: num(d.scale?.names, 0.5, 1.7, 1), date: num(d.scale?.date, 0.5, 2, 1) },
       };
       const p = d.photo;

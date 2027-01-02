@@ -15,15 +15,20 @@ export function createStage({ demo, logo, url, note = true }) {
   }
   const grow = h('button.round', { type: 'button', 'aria-label': 'הגדלת התצוגה', onclick: () => { const big = box.classList.toggle('big'); grow.replaceChildren(icon(big ? 'close' : 'grow')); grow.setAttribute('aria-label', big ? 'סגירת התצוגה המוגדלת' : 'הגדלת התצוגה'); } }, icon('grow'));
   const example = h('span.example', { hidden: true }, 'תמונה להמחשה');
-  const sel = h('div.sel', { hidden: true });
-  const frame = h(`div.frame${demo ? '' : '.mock'}`, video, cv, example, sel);
+  const sel = h('div.sel', { hidden: true }), grip = h('button.grip', { type: 'button', hidden: true, 'aria-label': 'גרירה להגדלה או להקטנה' }, icon('resize'));
+  const frame = h(`div.frame${demo ? '' : '.mock'}`, video, cv, example, sel, grip);
   const caption = !demo && note && h('p.hint');
   const box = h('div.stage', h('div.holder', frame, h('div.tools', btn, grow)), caption);
   let run = 0;
   const api = {
     el: box, cv, boxes: [], select: null,
-    /** Dashed outline around what will move: 'all', 'text' or nothing. */
-    outline() { const b = api.select && api.boxes.areas?.[api.select]; sel.hidden = !b; if (b) { const P = 10; sel.style.left = `${((b.l - P) / 1080) * 100}%`; sel.style.top = `${((b.t - P) / 1920) * 100}%`; sel.style.width = `${((b.r - b.l + P * 2) / 1080) * 100}%`; sel.style.height = `${((b.b - b.t + P * 2) / 1920) * 100}%`; } }, ready: Promise.resolve(),
+    grip,
+    /** Dashed outline around what will move, with a corner arrow where the size can change. */
+    outline() { const b = api.select && api.boxes.areas?.[api.select]; sel.hidden = !b; grip.hidden = !b || !['photo', 'names', 'date'].includes(api.select); if (b) {
+      // Beside the corner, never on top of a small date. Near the frame's edge it takes the opposite corner.
+      const O = 50, M = 56, put = (near, far, lo, hi) => Math.min(hi, Math.max(lo, near >= lo && near <= hi ? near : far));
+      grip.style.left = `${(put(b.r + O, b.l - O, M, 1080 - M) / 1080) * 100}%`; grip.style.top = `${(put(b.t - O, b.b + O, M, 1920 - M) / 1920) * 100}%`;
+       const P = 10; sel.style.left = `${((b.l - P) / 1080) * 100}%`; sel.style.top = `${((b.t - P) / 1920) * 100}%`; sel.style.width = `${((b.r - b.l + P * 2) / 1080) * 100}%`; sel.style.height = `${((b.b - b.t + P * 2) / 1920) * 100}%`; } }, ready: Promise.resolve(),
     update(t, d, opt = { placeholder: true }) {
       const me = ++run;
       // One label only: without a demo video the background and the photo share it.

@@ -95,28 +95,45 @@ function rings(x, cx, cy, size, color) {
 }
 
 /* ---------- photo ---------- */
-/** Where the photo sits. shift/scale come from the customer, as fractions of the box. */
+/** A cut-out stands freely on the video. Any other photo is seen through a window: a soft frame or a circle. */
+export const isWindow = (box, cut) => !cut || box.shape === 'circle';
+/** The picture inside its box. shift and scale are fractions of the box. */
 export function photoRect(img, box, p, cut) {
   const fit = cut ? Math.min(box.w / img.width, box.h / img.height) : Math.max(box.w / img.width, box.h / img.height);
-  const w = img.width * fit * p.s, h = img.height * fit * p.s;
-  return { x: box.x + (box.w - w) / 2 + p.x * box.w, y: (cut ? box.y + box.h - h : box.y + (box.h - h) / 2) + p.y * box.h, w, h };
+  const s = cut ? p.s : Math.max(1, p.s), w = img.width * fit * s, h = img.height * fit * s;
+  let x = p.x, y = p.y;
+  if (!cut) { const mx = (w - box.w) / 2 / box.w, my = (h - box.h) / 2 / box.h; x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y)); } // always fills the window
+  else if (box.shape === 'circle') { x = Math.min(0.5, Math.max(-0.5, x)); y = Math.min(0.5, Math.max(-0.5, y)); }
+  return { x: box.x + (box.w - w) / 2 + x * box.w, y: (cut ? box.y + box.h - h : box.y + (box.h - h) / 2) + y * box.h, w, h };
+}
+/** The box after the customer resized the whole photo. A cut-out grows from its feet, a window from its middle. */
+function sized(box, s, win) {
+  if (s === 1) return box;
+  const w = Math.round(box.w * s), h = Math.round(box.h * s);
+  return { ...box, x: Math.round(box.x + (box.w - w) / 2), y: Math.round(win ? box.y + (box.h - h) / 2 : box.y + box.h - h), w, h };
+}
+/** Visible area of the photo, before moving. */
+function photoArea(img, box, p, cut) {
+  if (!img || isWindow(box, cut)) return { l: box.x, t: box.y, r: box.x + box.w, b: box.y + box.h };
+  const q = photoRect(img, box, p, true); return { l: q.x, t: q.y, r: q.x + q.w, b: q.y + q.h };
 }
 function drawPhoto(ctx, img, box, p, cut, accent) {
-  const pad = 2, c = canvas(box.w + pad * 2, box.h + pad * 2), x = c.getContext('2d');
+  const pad = 2, win = isWindow(box, cut), r = photoRect(img, box, p, cut);
+  // A free cut-out gets a canvas around the picture itself, so nothing ever hides it.
+  const o = win ? { x: box.x, y: box.y, w: box.w, h: box.h } : { x: Math.floor(r.x), y: Math.floor(r.y), w: Math.ceil(r.w) + 1, h: Math.ceil(r.h) + 1 };
+  const c = canvas(o.w + pad * 2, o.h + pad * 2), x = c.getContext('2d');
   x.imageSmoothingQuality = 'high';
-  const r = photoRect(img, box, p, cut);
-  x.drawImage(img, r.x - box.x + pad, r.y - box.y + pad, r.w, r.h);
+  x.drawImage(img, r.x - o.x + pad, r.y - o.y + pad, r.w, r.h);
   x.globalCompositeOperation = 'destination-in';
   if (box.shape === 'circle') { x.beginPath(); x.arc(c.width / 2, c.height / 2, Math.min(box.w, box.h) / 2 - 5, 0, 7); x.fill(); }
   else {
-    // Edges are softened where the photo actually ends, also after it was moved.
-    const l = Math.max(pad, r.x - box.x + pad), t = Math.max(pad, r.y - box.y + pad), e = Math.min(c.width - pad, r.x + r.w - box.x + pad), f = Math.min(c.height - pad, r.y + r.h - box.y + pad);
+    const l = Math.max(pad, r.x - o.x + pad), t = Math.max(pad, r.y - o.y + pad), e = Math.min(c.width - pad, r.x + r.w - o.x + pad), f = Math.min(c.height - pad, r.y + r.h - o.y + pad);
     const fade = (x0, y0, x1, y1, a, b) => { const g = x.createLinearGradient(x0, y0, x1, y1); a && (g.addColorStop(0, 'transparent'), g.addColorStop(a, '#000')); b && (g.addColorStop(1 - b, '#000'), g.addColorStop(1, 'transparent')); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); };
     // A cut-out only melts into the caption below. A full photo is softened on every side.
     if (cut) { fade(l, 0, e, 0, 0.06, 0.06); fade(0, t, 0, f, 0.01, 0.3); }
     else { fade(l, 0, e, 0, 0.16, 0.16); fade(0, t, 0, f, 0.13, 0.3); }
   }
-  ctx.drawImage(c, box.x - pad, box.y - pad);
+  ctx.drawImage(c, o.x - pad, o.y - pad);
   if (box.shape === 'circle') {
     const R = Math.min(box.w, box.h) / 2, cx = box.x + box.w / 2, cy = box.y + box.h / 2;
     ctx.strokeStyle = accent; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, R - 3, 0, 7); ctx.stroke();
@@ -189,20 +206,22 @@ function layout(ctx, a, d) {
   for (let n = 0; n < 40 && r.total > room && k.names > 0.3; n++) { k.names *= 0.95; r = rowsOf(ctx, a, d, k); }
   return r;
 }
-function drawText(ctx, a, d, pal, out, paint = true) {
+function drawText(ctx, a, d, pal, out, paint = true, off = null) {
   const { rows, total } = layout(ctx, a, d);
   let y = a.anchor === 'bottom' ? a.y - total : a.y - total / 2;
   for (const r of rows) {
     y += r.gap;
-    if (r.it.role === 'rings') { out.push({ role: 'rings', l: a.x - r.size / 2, r: a.x + r.size / 2, t: y, b: y + r.h }); if (paint) rings(ctx, a.x, y + r.h / 2, r.size, pal.accent === '#FFFFFF' ? '#E9E9E9' : pal.accent); y += r.h; continue; }
+    const m = off && off[r.it.role === 'date' ? 'date' : 'names'];
+    if (m) { ctx.save(); ctx.translate(m.x, m.y); }
+    if (r.it.role === 'rings') { out.push({ role: 'rings', l: a.x - r.size / 2, r: a.x + r.size / 2, t: y, b: y + r.h }); if (paint) rings(ctx, a.x, y + r.h / 2, r.size, pal.accent === '#FFFFFF' ? '#E9E9E9' : pal.accent); if (m) ctx.restore(); y += r.h; continue; }
     ctx.font = `${r.size}px "Design ${d.font}"`; ctx.direction = r.dir; ctx.textAlign = a.align; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = pal.text;
     ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 1;
     r.lines.forEach((l, i) => {
       const by = y + r.lh * i + r.lh * 0.78;
       if (paint) ctx.fillText(l, a.x, by);
-      const m = ctx.measureText(l);
-      out.push({ role: r.it.role, l: a.x - m.actualBoundingBoxLeft, r: a.x + m.actualBoundingBoxRight, t: by - m.actualBoundingBoxAscent, b: by + m.actualBoundingBoxDescent, size: r.size });
+      const q = ctx.measureText(l);
+      out.push({ role: r.it.role, l: a.x - q.actualBoundingBoxLeft, r: a.x + q.actualBoundingBoxRight, t: by - q.actualBoundingBoxAscent, b: by + q.actualBoundingBoxDescent, size: r.size });
     });
     if (paint && r.it.rule && a.align === 'center') {
       const half = width(ctx, r.lines[0]) / 2 + 26, cy = y + r.lh * 0.5, len = Math.min(96, a.w / 2 - half);
@@ -210,6 +229,7 @@ function drawText(ctx, a, d, pal, out, paint = true) {
       if (len > 12) { ctx.moveTo(a.x - half, cy); ctx.lineTo(a.x - half - len, cy); ctx.moveTo(a.x + half, cy); ctx.lineTo(a.x + half + len, cy); ctx.stroke(); }
     }
     ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    if (m) ctx.restore();
     y += r.h;
   }
 }
@@ -237,50 +257,57 @@ export async function prepare(t, d, logo, url, opt = {}) {
 const union = (l) => l.reduce((a, b) => ({ l: Math.min(a.l, b.l), t: Math.min(a.t, b.t), r: Math.max(a.r, b.r), b: Math.max(a.b, b.b) }));
 const shift = (b, m) => ({ ...b, l: b.l + m.x, r: b.r + m.x, t: b.t + m.y, b: b.b + m.y });
 /** Keeps moved parts inside the frame. Zero is always allowed, so unmoved designs never change. */
-function inside(m, b, M = 26) {
+function inside(m, b, over = 0, M = 26) {
+  const ox = (b.r - b.l) * over, oy = (b.b - b.t) * over; // a photo may partly leave the frame, text may not
   const c = (v, lo, hi) => Math.min(Math.max(0, hi), Math.max(Math.min(0, lo), v));
-  return { x: Math.round(c(m?.x || 0, M - b.l, W - M - b.r)), y: Math.round(c(m?.y || 0, M - b.t, H - M - b.b)) };
+  return { x: Math.round(c(m?.x || 0, M - b.l - ox, W - M - b.r + ox)), y: Math.round(c(m?.y || 0, M - b.t - oy, H - M - b.b + oy)) };
 }
 /**
  * Draws on a cleared 1080x1920 context and returns the boxes of every text line.
- * d.move.text moves the text alone; d.move.all moves text, photo and ornament as one group.
+ * d.move: names, date and photo move alone, text moves names and date, all moves everything as one group.
  * The logo and a full-frame border always stay in place.
  */
 export function draw(ctx, t, d, logo, res, opt = {}) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high';
-  const { arr, pal } = pick(t, d), box = photoBox(t, d), o = t.ornament, as = t.asset;
-  const words = (out, paint) => {
-    drawText(ctx, arr, d, pal, out, paint);
-    if (arr.below) drawText(ctx, { h: 60, anchor: 'middle', align: 'center', x: arr.below.x, y: arr.below.y, w: arr.below.w, items: [{ ...arr.below.item, lines: 1 }] }, d, pal, out, paint);
+  const { arr, pal } = pick(t, d), o = t.ornament, as = t.asset;
+  const words = (out, paint, off) => {
+    drawText(ctx, arr, d, pal, out, paint, off);
+    if (arr.below) drawText(ctx, { h: 60, anchor: 'middle', align: 'center', x: arr.below.x, y: arr.below.y, w: arr.below.w, items: [{ ...arr.below.item, lines: 1 }] }, d, pal, out, paint, off);
     return out;
   };
   const img = res.photo || (opt.placeholder && res.sample), cut = res.photo ? d.photo.useCut && !!d.photo.cut : true, p = res.photo ? d.photo : { x: 0, y: 0, s: 1 };
+  const home = photoBox(t, d), size = res.photo ? Math.min(3, Math.max(0.3, d.move?.photo?.s || 1)) : 1, box = home && sized(home, size, isWindow(home, cut));
+  const still = { x: 0, y: 0 };
   // What belongs to the group, and where it is before moving
-  const flat = words([], false), parts = []; let photo = null;
+  const flat = words([], false), parts = []; let photo = null, mp = still;
   if (box && (img || opt.placeholder)) {
-    photo = { l: box.x, t: box.y, r: box.x + box.w, b: box.y + box.h };
-    if (img && cut && box.shape !== 'circle') { const q = photoRect(img, box, p, true); photo = { l: Math.max(photo.l, q.x), t: Math.max(photo.t, q.y), r: Math.min(photo.r, q.x + q.w), b: Math.min(photo.b, q.y + q.h) }; }
-    parts.push(photo);
+    photo = photoArea(img, box, p, cut);
+    if (res.photo) { mp = inside(d.move?.photo, photo, 0.5); photo = shift(photo, mp); }
+    parts.push({ l: Math.max(0, photo.l), t: Math.max(0, photo.t), r: Math.min(W, photo.r), b: Math.min(H, photo.b) });
   }
   const fixedAsset = as && as.w >= 1000 && as.h >= 1700;
   if (o && o.kind !== 'border') { const q = o.size * 0.56; parts.push({ l: o.x - q, r: o.x + q, t: o.y - q, b: o.y + q }); }
   if (res.asset && !fixedAsset) parts.push({ l: as.x, t: as.y, r: as.x + as.w, b: as.y + as.h });
-  const mt = flat.length ? inside(d.move?.text, union(flat)) : { x: 0, y: 0 };
-  const all = flat.map((b) => shift(b, mt)).concat(parts), ma = all.length ? inside(d.move?.all, union(all)) : { x: 0, y: 0 };
-  const at = (m, fn) => { ctx.save(); ctx.translate(m.x, m.y); fn(); ctx.restore(); }, still = { x: 0, y: 0 };
+  const isDate = (b) => b.role === 'date', only = (f) => flat.filter(f), part = (l, m) => (l.length ? inside(m, union(l)) : still);
+  const mn = part(only((b) => !isDate(b)), d.move?.names), md = part(only(isDate), d.move?.date);
+  const own = flat.map((b) => shift(b, isDate(b) ? md : mn)), mt = part(own, d.move?.text);
+  const all = own.map((b) => shift(b, mt)).concat(parts), ma = all.length ? inside(d.move?.all, union(all)) : still;
+  const at = (m, fn) => { ctx.save(); ctx.translate(m.x, m.y); fn(); ctx.restore(); };
   const asset = () => at(fixedAsset ? still : ma, () => { const k = Math.min(as.w / res.asset.width, as.h / res.asset.height), w = res.asset.width * k, h = res.asset.height * k; ctx.drawImage(res.asset, as.x + (as.w - w) / 2, as.y + (as.h - h) / 2, w, h); });
 
   if (res.asset && !as.above) asset();
-  if (box) at(ma, () => { if (img) drawPhoto(ctx, img, box, p, cut, pal.accent); else if (opt.placeholder) placeholder(ctx, box, pal); });
+  if (box) at({ x: ma.x + mp.x, y: ma.y + mp.y }, () => { if (img) drawPhoto(ctx, img, box, p, cut, pal.accent); else if (opt.placeholder) placeholder(ctx, box, pal); });
   const f = o && { dust, leaves, border }[o.kind];
   if (f) at(o.kind === 'border' ? still : ma, () => ctx.drawImage(cached(JSON.stringify([o, pal.accent]), (x) => f(x, o, pal.accent)), 0, 0));
   if (res.asset && as.above) asset();
   const mw = { x: ma.x + mt.x, y: ma.y + mt.y };
-  let out; at(mw, () => { out = words([], true); });
+  let out; at(mw, () => { out = words([], true, mn === still && md === still ? null : { names: mn, date: md }); });
   if (res.logo) { const w = logo.w, h = (w * res.logo.height) / res.logo.width; ctx.drawImage(res.logo, logo.x - w / 2, logo.y - h / 2, w, h); }
-  out = out.map((b) => shift(b, mw));
-  out.move = { text: mt, all: ma };
-  out.areas = { text: out.length ? union(out) : null, all: all.length ? shift(union(all), ma) : null, photo: photo && shift(photo, ma) };
+  out = out.map((b) => shift(shift(b, isDate(b) ? md : mn), mw));
+  out.move = { text: mt, all: ma, names: mn, date: md, photo: { ...mp, s: size } };
+  const area = (f) => { const l = out.filter(f); return l.length ? union(l) : null; };
+  out.areas = { text: area(() => true), names: area((b) => !isDate(b)), date: area(isDate), all: all.length ? shift(union(all), ma) : null, photo: photo && shift(photo, ma) };
+  out.free = !!(res.photo && home && !isWindow(home, cut));
   return out;
 }
 function placeholder(ctx, b, pal) {
