@@ -9,6 +9,13 @@ export const FONTS = {
   script: { name: 'כתב יד', scale: 1.06, lh: 1.05 },
   clean: { name: 'נקי', scale: 0.84, lh: 1.14 },
   soft: { name: 'עגול', scale: 0.84, lh: 1.14 },
+  story: { name: 'סיפורי', scale: 0.88, lh: 1.14 },
+  romantic: { name: 'רומנטי', scale: 1, lh: 1.12 },
+  flow: { name: 'זורם', scale: 0.98, lh: 1.1 },
+  thin: { name: 'עדין', scale: 0.9, lh: 1.14 },
+  bold: { name: 'בולט', scale: 0.84, lh: 1.14 },
+  drawn: { name: 'מאויר', scale: 1.3, lh: 1 },
+  tall: { name: 'גבוה', scale: 1.3, lh: 0.98 },
 };
 const SAMPLE = 'אבגשלAbgS&31.12.2026';
 export const canvas = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -94,16 +101,82 @@ function rings(x, cx, cy, size, color) {
   ring(-1, 0, 7); ring(1, 0, 7); ring(-1, -1.15, 0.25);
 }
 
+/** Strokes one path several times: a soft thick line and fine lines around it. */
+function poly(x, cx, cy, R, n, rot, lw) { x.lineWidth = lw; x.beginPath(); for (let i = 0; i <= n; i++) { const a = rot + (i / n) * Math.PI * 2; x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * R, cy + Math.sin(a) * R); } x.closePath(); x.stroke(); }
+function spark(x, px, py, r) { x.beginPath(); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 - Math.PI / 2, q = i % 2 ? r * 0.16 : r; x[i ? 'lineTo' : 'moveTo'](px + Math.cos(a) * q, py + Math.sin(a) * q); } x.closePath(); x.fill(); }
+function geometric(x, o, color) {
+  const R = o.size / 2, k = o.size / 450; x.strokeStyle = x.fillStyle = color; x.lineJoin = 'round';
+  poly(x, o.x, o.y, R, 6, Math.PI / 6, 3.6 * k); poly(x, o.x, o.y, R * 1.05, 6, 0.05, 1.6 * k); poly(x, o.x, o.y, R * 1.05, 6, Math.PI / 3 - 0.05, 1.6 * k);
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i / 6) * Math.PI * 2; x.beginPath(); x.arc(o.x + Math.cos(a) * R, o.y + Math.sin(a) * R, 6.5 * k, 0, 7); x.fill(); }
+}
+function heart(x, o, color) {
+  const r = rng(11), k = o.size / 450, at = (t) => [o.x + 15.2 * Math.sin(t) ** 3 * 14.6 * k, o.y - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 2.4) * 14.6 * k];
+  x.strokeStyle = color; x.lineWidth = 3.4 * k; x.lineJoin = 'round'; x.beginPath(); for (let i = 0; i <= 240; i++) { const p = at((i / 240) * Math.PI * 2); x[i ? 'lineTo' : 'moveTo'](...p); } x.closePath(); x.stroke();
+  for (let i = 0; i < 2600; i++) {
+    const [px, py] = at(r() * Math.PI * 2), g = ((r() + r() + r() - 1.5) / 1.5) * 24 * k, a = r() * Math.PI * 2;
+    x.globalAlpha = 0.35 + r() * 0.6; x.fillStyle = mix(color, r() * 0.75 - 0.25); x.beginPath(); x.arc(px + Math.cos(a) * g, py + Math.sin(a) * g, (0.7 + r() * 1.7) * k, 0, 7); x.fill();
+  }
+  x.globalAlpha = 1;
+}
+function flower(x, px, py, R, rot, color) {
+  for (const [n, q, w, tone] of [[6, 1, 0.5, 0.1], [5, 0.62, 0.4, 0.45]]) for (let i = 0; i < n; i++) {
+    const a = rot + (i / n) * Math.PI * 2 + (q < 1 ? 0.5 : 0); x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = mix(color, tone + (i % 2) * 0.12);
+    x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(R * q * 0.3, -R * w, R * q, -R * w * 0.9, R * q, 0); x.bezierCurveTo(R * q, R * w * 0.9, R * q * 0.3, R * w, 0, 0); x.fill();
+    x.strokeStyle = mix(color, -0.35); x.lineWidth = Math.max(1, R * 0.028); x.stroke(); x.restore();
+  }
+  x.fillStyle = mix(color, -0.3); x.beginPath(); x.arc(px, py, R * 0.15, 0, 7); x.fill();
+}
+/** A bunch: one large flower, two small ones and leaves that follow the line on both sides. */
+function bunch(x, px, py, k, rot, color) {
+  const g = (d, a) => [px + Math.cos(rot + a) * d * k, py + Math.sin(rot + a) * d * k];
+  x.fillStyle = color;
+  for (const s of [1, -1]) for (const [d, a, l] of [[50, 0.1, 64], [44, 0.55, 50], [44, -0.4, 50], [96, 0.02, 46], [92, 0.32, 38]]) { const q = g(d, s === 1 ? a : Math.PI - a); leaf(x, q[0], q[1], s === 1 ? rot + a * 1.3 : rot + Math.PI - a * 1.3, l * k, l * 0.27 * k); }
+  flower(x, ...g(62, 0.12), 27 * k, rot, color); flower(x, ...g(60, Math.PI - 0.16), 23 * k, rot + 1, color); flower(x, px, py, 47 * k, rot + 0.3, color);
+}
+function flowers(x, o, color) {
+  const R = o.size / 2, k = o.size / 450; x.strokeStyle = color;
+  x.lineWidth = 3 * k; x.beginPath(); x.arc(o.x, o.y, R, 0, 7); x.stroke(); x.lineWidth = 1.4 * k; x.beginPath(); x.arc(o.x, o.y, R - 11 * k, 0, 7); x.stroke();
+  for (const a of [Math.PI * 0.75, -Math.PI * 0.25]) bunch(x, o.x + Math.cos(a) * R, o.y + Math.sin(a) * R, k * 0.92, a + Math.PI / 2, color);
+}
+function stars(x, o, color) {
+  const r = rng(5), R = o.size / 2, k = o.size / 450; x.strokeStyle = color; x.lineWidth = 2.2 * k; x.beginPath(); x.arc(o.x, o.y, R, 0, 7); x.stroke();
+  for (let i = 0; i < 46; i++) { const a = (i / 46) * Math.PI * 2 + r() * 0.1, d = R + (r() - 0.42) * 46 * k, big = i % 6 === 0; x.fillStyle = mix(color, r() * 0.6 - 0.1); spark(x, o.x + Math.cos(a) * d, o.y + Math.sin(a) * d, (big ? 23 + r() * 9 : 7 + r() * 9) * k); }
+}
+/** Stepped frame around the names, in the spirit of the 1920s. */
+function deco(x, o, color) {
+  const w = o.size, h = w * 0.6, k = w / 800; x.strokeStyle = x.fillStyle = color; x.lineJoin = 'miter';
+  const box = (i, s, lw) => { const l = o.x - w / 2 + i, t = o.y - h / 2 + i, r = o.x + w / 2 - i, b = o.y + h / 2 - i; x.lineWidth = lw; x.beginPath(); [[l + 2 * s, t], [r - 2 * s, t], [r - 2 * s, t + s], [r - s, t + s], [r - s, t + 2 * s], [r, t + 2 * s], [r, b - 2 * s], [r - s, b - 2 * s], [r - s, b - s], [r - 2 * s, b - s], [r - 2 * s, b], [l + 2 * s, b], [l + 2 * s, b - s], [l + s, b - s], [l + s, b - 2 * s], [l, b - 2 * s], [l, t + 2 * s], [l + s, t + 2 * s], [l + s, t + s], [l + 2 * s, t + s]].forEach((p, n) => x[n ? 'lineTo' : 'moveTo'](...p)); x.closePath(); x.stroke(); };
+  box(0, 24 * k, 4 * k); box(14 * k, 24 * k, 1.6 * k);
+  for (const s of [-1, 1]) { // fans on the top and bottom edges
+    const y = o.y + (s * h) / 2; x.save(); x.globalCompositeOperation = 'destination-out'; x.fillRect(o.x - 74 * k, y - 20 * k, 148 * k, 40 * k); x.restore();
+    x.lineWidth = 2.2 * k; for (let i = 0; i <= 8; i++) { const a = Math.PI + (i / 8) * Math.PI, q = (i % 2 ? 48 : 62) * k; x.beginPath(); x.moveTo(o.x + Math.cos(a) * 15 * k, y + 20 * k * s + s * -Math.sin(a) * -15 * k); x.lineTo(o.x + Math.cos(a) * q, y + 20 * k * s + s * Math.sin(a) * q); x.stroke(); }
+    x.beginPath(); x.arc(o.x, y + 20 * k * s, 11 * k, 0, 7); x.fill();
+  }
+}
+function corners(x, o, color) {
+  const w = o.size, h = H - (W - w), l = (W - w) / 2, t = (H - h) / 2, r = l + w, b = t + h; x.strokeStyle = color; x.lineWidth = 3; x.strokeRect(l, t, w, h); x.lineWidth = 1.4; x.strokeRect(l + 14, t + 14, w - 28, h - 28);
+  // Opposite corners only, so the logo and the names keep their room
+  for (const [px, py, s] of [[r, t, 1], [l, b, -1]]) {
+    x.save(); x.translate(px, py); x.scale(s, s); x.globalCompositeOperation = 'destination-out'; x.fillRect(-150, -8, 160, 40); x.fillRect(-32, -8, 42, 180); x.globalCompositeOperation = 'source-over';
+    x.fillStyle = color; for (const [lx, ly, a, n] of [[-120, 30, Math.PI, 104], [-112, 52, 2.75, 84], [-40, 128, Math.PI / 2, 104], [-64, 122, 2, 84], [-150, 20, 3.4, 66], [-22, 162, 1.25, 66], [-95, 90, 2.35, 74]]) leaf(x, lx, ly, a, n, n * 0.26);
+    flower(x, -128, 38, 36, 0.4, color); flower(x, -38, 128, 34, 1.3, color); flower(x, -58, 54, 66, 0.2, color); x.restore();
+  }
+}
+const ORNAMENTS = { dust, leaves, border, geometric, heart, flowers, stars, deco, corners };
+/** Frames around the whole video stay in place, like the logo. */
+export const fullFrame = (o) => !!o && ['border', 'corners'].includes(o.kind);
+const SPREAD = { deco: [0.5, 0.36], heart: [0.52, 0.52], geometric: [0.54, 0.54], flowers: [0.58, 0.58] };
+
 /* ---------- photo ---------- */
 /** A cut-out stands freely on the video. Any other photo is seen through a window: a soft frame or a circle. */
-export const isWindow = (box, cut) => !cut || box.shape === 'circle';
+export const isWindow = (box, cut) => !cut || box.shape !== 'soft';
 /** The picture inside its box. shift and scale are fractions of the box. */
 export function photoRect(img, box, p, cut) {
   const fit = cut ? Math.min(box.w / img.width, box.h / img.height) : Math.max(box.w / img.width, box.h / img.height);
   const s = cut ? p.s : Math.max(1, p.s), w = img.width * fit * s, h = img.height * fit * s;
   let x = p.x, y = p.y;
   if (!cut) { const mx = (w - box.w) / 2 / box.w, my = (h - box.h) / 2 / box.h; x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y)); } // always fills the window
-  else if (box.shape === 'circle') { x = Math.min(0.5, Math.max(-0.5, x)); y = Math.min(0.5, Math.max(-0.5, y)); }
+  else if (box.shape !== 'soft') { x = Math.min(0.5, Math.max(-0.5, x)); y = Math.min(0.5, Math.max(-0.5, y)); }
   return { x: box.x + (box.w - w) / 2 + x * box.w, y: (cut ? box.y + box.h - h : box.y + (box.h - h) / 2) + y * box.h, w, h };
 }
 /** The box after the customer resized the whole photo. A cut-out grows from its feet, a window from its middle. */
@@ -117,6 +190,11 @@ function photoArea(img, box, p, cut) {
   if (!img || isWindow(box, cut)) return { l: box.x, t: box.y, r: box.x + box.w, b: box.y + box.h };
   const q = photoRect(img, box, p, true); return { l: q.x, t: q.y, r: q.x + q.w, b: q.y + q.h };
 }
+/** Path of an arched window or a straight frame. A positive inset goes inwards. */
+function framed(x, shape, l, t, w, h, inset) {
+  const a = l + inset, b = t + inset, c = l + w - inset, d = t + h - inset, R = (c - a) / 2; x.beginPath();
+  if (shape === 'arch') { x.moveTo(a, d); x.lineTo(a, b + R); x.arc(a + R, b + R, R, Math.PI, 0); x.lineTo(c, d); x.closePath(); } else x.rect(a, b, c - a, d - b);
+}
 function drawPhoto(ctx, img, box, p, cut, accent) {
   const pad = 2, win = isWindow(box, cut), r = photoRect(img, box, p, cut);
   // A free cut-out gets a canvas around the picture itself, so nothing ever hides it.
@@ -126,6 +204,7 @@ function drawPhoto(ctx, img, box, p, cut, accent) {
   x.drawImage(img, r.x - o.x + pad, r.y - o.y + pad, r.w, r.h);
   x.globalCompositeOperation = 'destination-in';
   if (box.shape === 'circle') { x.beginPath(); x.arc(c.width / 2, c.height / 2, Math.min(box.w, box.h) / 2 - 5, 0, 7); x.fill(); }
+  else if (box.shape !== 'soft') { framed(x, box.shape, pad, pad, box.w, box.h, 5); x.fill(); }
   else {
     const l = Math.max(pad, r.x - o.x + pad), t = Math.max(pad, r.y - o.y + pad), e = Math.min(c.width - pad, r.x + r.w - o.x + pad), f = Math.min(c.height - pad, r.y + r.h - o.y + pad);
     const fade = (x0, y0, x1, y1, a, b) => { const g = x.createLinearGradient(x0, y0, x1, y1); a && (g.addColorStop(0, 'transparent'), g.addColorStop(a, '#000')); b && (g.addColorStop(1 - b, '#000'), g.addColorStop(1, 'transparent')); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); };
@@ -138,6 +217,8 @@ function drawPhoto(ctx, img, box, p, cut, accent) {
     const R = Math.min(box.w, box.h) / 2, cx = box.x + box.w / 2, cy = box.y + box.h / 2;
     ctx.strokeStyle = accent; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, R - 3, 0, 7); ctx.stroke();
     ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(cx, cy, R + 9, 0, 7); ctx.stroke();
+  } else if (box.shape !== 'soft') {
+    ctx.strokeStyle = accent; ctx.lineWidth = 5; framed(ctx, box.shape, box.x, box.y, box.w, box.h, 3); ctx.stroke(); ctx.lineWidth = 1.8; framed(ctx, box.shape, box.x, box.y, box.w, box.h, -11); ctx.stroke();
   }
 }
 
@@ -286,7 +367,7 @@ export function draw(ctx, t, d, logo, res, opt = {}) {
     parts.push({ l: Math.max(0, photo.l), t: Math.max(0, photo.t), r: Math.min(W, photo.r), b: Math.min(H, photo.b) });
   }
   const fixedAsset = as && as.w >= 1000 && as.h >= 1700;
-  if (o && o.kind !== 'border') { const q = o.size * 0.56; parts.push({ l: o.x - q, r: o.x + q, t: o.y - q, b: o.y + q }); }
+  if (o && !fullFrame(o)) { const [u, v] = (SPREAD[o.kind] || [0.56, 0.56]).map((n) => n * o.size); parts.push({ l: o.x - u, r: o.x + u, t: o.y - v, b: o.y + v }); }
   if (res.asset && !fixedAsset) parts.push({ l: as.x, t: as.y, r: as.x + as.w, b: as.y + as.h });
   const isDate = (b) => b.role === 'date', only = (f) => flat.filter(f), part = (l, m) => (l.length ? inside(m, union(l)) : still);
   const mn = part(only((b) => !isDate(b)), d.move?.names), md = part(only(isDate), d.move?.date);
@@ -297,8 +378,8 @@ export function draw(ctx, t, d, logo, res, opt = {}) {
 
   if (res.asset && !as.above) asset();
   if (box) at({ x: ma.x + mp.x, y: ma.y + mp.y }, () => { if (img) drawPhoto(ctx, img, box, p, cut, pal.accent); else if (opt.placeholder) placeholder(ctx, box, pal); });
-  const f = o && { dust, leaves, border }[o.kind];
-  if (f) at(o.kind === 'border' ? still : ma, () => ctx.drawImage(cached(JSON.stringify([o, pal.accent]), (x) => f(x, o, pal.accent)), 0, 0));
+  const f = o && ORNAMENTS[o.kind];
+  if (f) at(fullFrame(o) ? still : ma, () => ctx.drawImage(cached(JSON.stringify([o, pal.accent]), (x) => f(x, o, pal.accent)), 0, 0));
   if (res.asset && as.above) asset();
   const mw = { x: ma.x + mt.x, y: ma.y + mt.y };
   let out; at(mw, () => { out = words([], true, mn === still && md === still ? null : { names: mn, date: md }); });

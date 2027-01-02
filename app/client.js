@@ -1,5 +1,5 @@
 import { h, fill, icon, api, ApiError, ERR, dialog, toast, mmss, parseTime, player, readPhoto } from './ui.js';
-import { FONTS, sample, defaults, isWindow, photoBox, photoId, exportPng, loadImage, W } from './render.js';
+import { FONTS, sample, defaults, fullFrame, isWindow, photoBox, photoId, exportPng, loadImage, W } from './render.js';
 import { COUPLE, TWO, TYPES, autoText, joinNames, langOf, toInitials, formatDate, shown, wording } from './names.js';
 import { createStage, thumb } from './stage.js';
 
@@ -262,10 +262,10 @@ function editStep() {
     return [
       t.arrangements.length > 1 && h('fieldset.opts', h('legend', 'סידור'), t.arrangements.map((a) => h('button.chip', { type: 'button', 'aria-pressed': String(a.id === d.arrangement), onclick: () => { edit('arr', (x) => { x.arrangement = a.id; x.move = null; }); paint(); } }, a.name))),
       h('fieldset.opts', h('legend', 'צבע'), t.palettes.map((p) => { const a = h('span.sw'); a.style.background = p.text === p.accent ? p.text : `linear-gradient(135deg, ${p.text} 50%, ${p.accent} 50%)`; return h('button.swatch', { type: 'button', 'aria-pressed': String(p.id === d.palette), onclick: () => { edit('pal', (x) => { x.palette = p.id; }); paint(); } }, a, h('small', p.name)); })),
-      h('fieldset.opts', h('legend', 'גופן'), t.fonts.map((f) => h(`button.chip.f-${f}`, { type: 'button', 'aria-pressed': String(f === d.font), onclick: () => { edit('font', (x) => { x.font = f; }); paint(); } }, FONTS[f].name))),
+      h('fieldset.opts', h('legend', 'גופן'), t.fonts.map((f) => h(`button.chip.f-${f}`, { type: 'button', 'aria-pressed': String(f === d.font), onclick: () => { edit('font', (x) => { x.font = f; }); paint(); } }, lang() === 'en' && h('bdi.abc', { dir: 'ltr', 'aria-hidden': 'true' }, 'Aa'), FONTS[f].name))),
     ];
   }
-  const grouped = !!t.photo || (!!t.ornament && t.ornament.kind !== 'border');
+  const grouped = !!t.photo || (!!t.ornament && !fullFrame(t.ornament));
   function group() {
     return [
       grouped && h('fieldset.opts', h('legend', 'מה להזיז?'), [['all', t.photo ? 'תמונה וטקסט יחד' : 'הכל יחד'], ['text', 'כל הטקסט']].map(([k, n]) => h('button.chip', { type: 'button', 'aria-pressed': String(view === k), onclick: () => select(k) }, n))),

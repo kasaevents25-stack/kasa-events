@@ -7,19 +7,21 @@ const PALETTES = [
   { id: 'champagne', name: 'שמפניה', text: '#F5EDD7', accent: '#D9C28A' },
   { id: 'rose', name: 'רוז', text: '#F8E4DC', accent: '#D9A08B' },
 ];
-const FONTS = ['classic', 'elegant', 'script', 'clean', 'soft'];
+export const NEW_FONTS = ['story', 'romantic', 'flow', 'thin', 'bold', 'drawn', 'tall'];
+const FONTS = ['classic', 'elegant', 'script', 'clean', 'soft', ...NEW_FONTS];
 const base = (o) => ({ fonts: FONTS, palettes: PALETTES, font: 'classic', palette: 'white-gold', asset: null, photo: null, ornament: null, ...o });
 const names = (size, lines = 2) => ({ role: 'names', size, lines });
 const initials = (size) => ({ role: 'initials', size, lines: 1 });
 const date = (size = 46, rule = true) => ({ role: 'date', size, lines: 1, rule });
 const caption = (size = 38) => ({ role: 'caption', size, lines: 2 });
 const inRing = (items) => ({ x: 540, w: 330, h: 320, y: 1535, anchor: 'middle', align: 'center', items });
-const ringTemplate = (id, name, kind) => base({
+const ringTemplate = (id, name, kind, more) => base({
   id, name, family: 'frame', view: [215, 1210, 650, 650], ornament: { kind, x: 540, y: 1535, size: 450 },
   arrangements: [
     { id: 'initials', name: 'ראשי תיבות', ...inRing([initials(128), date(42, false)]), below: { x: 540, w: 860, y: 1828, item: caption(36) } },
     { id: 'names', name: 'שמות מלאים', ...inRing([names(84), date(40, false)]), below: { x: 540, w: 860, y: 1828, item: caption(36) } },
   ],
+  ...more,
 });
 const bottom = (o) => ({ x: 540, w: 920, h: 620, y: 1844, anchor: 'bottom', align: 'center', ...o });
 
@@ -71,6 +73,50 @@ export const TEMPLATES = [
     arrangements: [
       { id: 'center', name: 'שמות מלאים', ...bottom({ w: 840, y: 1800, items: [names(96), date(46), caption()] }) },
       { id: 'initials', name: 'ראשי תיבות', ...bottom({ w: 840, y: 1800, items: [initials(130), date(46), caption()] }) },
+    ],
+  }),
+];
+
+// Added later. Existing studios get these once, next to whatever the owner has already changed.
+export const MORE = [
+  ringTemplate('flowers', 'זר פרחים', 'flowers', { font: 'romantic', palette: 'rose' }),
+  base({
+    id: 'photo-arch', name: 'חלון קשת', family: 'photo', view: [140, 1000, 800, 870], font: 'story',
+    photo: { x: 350, y: 1080, w: 380, h: 510, shape: 'arch' },
+    arrangements: [
+      { id: 'names', name: 'שמות מלאים', ...bottom({ h: 230, items: [names(92, 1), date(44), caption(34)] }) },
+      { id: 'initials', name: 'ראשי תיבות', ...bottom({ h: 230, items: [initials(104), date(44), caption(34)] }) },
+    ],
+  }),
+  base({
+    id: 'heart', name: 'לב זהב', family: 'frame', view: [190, 1190, 700, 690], ornament: { kind: 'heart', x: 540, y: 1525, size: 540 }, font: 'flow',
+    arrangements: [
+      { id: 'initials', name: 'ראשי תיבות', ...inRing([initials(116), date(40, false)]), y: 1500, below: { x: 540, w: 860, y: 1838, item: caption(36) } },
+      { id: 'names', name: 'שמות מלאים', ...inRing([names(76), date(38, false)]), y: 1518, below: { x: 540, w: 860, y: 1838, item: caption(36) } },
+    ],
+  }),
+  ringTemplate('geometric', 'גאומטרי', 'geometric', { font: 'thin' }),
+  base({
+    id: 'deco', name: 'ארט דקו', family: 'frame', view: [90, 1230, 900, 660], ornament: { kind: 'deco', x: 540, y: 1560, size: 800 }, font: 'elegant', palette: 'gold',
+    arrangements: [
+      { id: 'names', name: 'שמות מלאים', x: 540, w: 620, h: 350, y: 1560, anchor: 'middle', align: 'center', items: [names(104), date(48), caption(36)] },
+      { id: 'initials', name: 'ראשי תיבות', x: 540, w: 620, h: 350, y: 1560, anchor: 'middle', align: 'center', items: [initials(150), date(48), caption(36)] },
+    ],
+  }),
+  ringTemplate('stars', 'כוכבים', 'stars', { font: 'drawn' }),
+  base({
+    id: 'photo-frame', name: 'תמונה ממוסגרת', family: 'photo', view: [140, 1000, 800, 870], font: 'flow',
+    photo: { x: 330, y: 1090, w: 420, h: 500, shape: 'rect' },
+    arrangements: [
+      { id: 'names', name: 'שמות מלאים', ...bottom({ h: 230, items: [names(92, 1), date(44), caption(34)] }) },
+      { id: 'initials', name: 'ראשי תיבות', ...bottom({ h: 230, items: [initials(104), date(44), caption(34)] }) },
+    ],
+  }),
+  base({
+    id: 'corners', name: 'פינות פרחים', family: 'frame', view: [20, 1080, 1040, 820], font: 'romantic', palette: 'champagne', ornament: { kind: 'corners', x: 540, y: 960, size: 1000 },
+    arrangements: [
+      { id: 'center', name: 'שמות מלאים', ...bottom({ x: 580, w: 680, y: 1810, items: [names(104), date(46, false), caption()] }) },
+      { id: 'initials', name: 'ראשי תיבות', ...bottom({ x: 580, w: 680, y: 1810, items: [initials(130), date(46, false), caption()] }) },
     ],
   }),
 ];
