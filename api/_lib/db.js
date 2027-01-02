@@ -1,7 +1,7 @@
 // Postgres access. Tables are created on first use, so no manual migration is needed.
 import pg from 'pg';
 import { randomBytes } from 'node:crypto';
-import { TEMPLATES, SONGS, SETTINGS } from './seed.js';
+import { TEMPLATES, MORE, NEW_FONTS, SONGS, SETTINGS } from './seed.js';
 
 const url = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
 export const configured = !!url;
@@ -74,6 +74,12 @@ async function init() {
       // The owner's demo video, unless one was already uploaded in the studio.
       await c.query("update ks_settings set value=$1 where key='demo' and value->>'fileId' is null", [JSON.stringify(SETTINGS.demo)]);
       await c.query("update ks_settings set value='4' where key='schema'");
+    }
+    if (ver < 5) {
+      // More designs and fonts. The owner's own changes to existing templates stay as they are.
+      await c.query(`update ks_templates set data=jsonb_set(data,'{fonts}',(data->'fonts')||(select coalesce(jsonb_agg(f),'[]') from jsonb_array_elements($1::jsonb) f where not data->'fonts' @> f))`, [JSON.stringify(NEW_FONTS)]);
+      for (const t of MORE) await c.query('insert into ks_templates(id,data,sort) values($1,$2,(select coalesce(max(sort),0)+1 from ks_templates)) on conflict(id) do nothing', [t.id, JSON.stringify(t)]);
+      await c.query("update ks_settings set value='5' where key='schema'");
     }
     await c.query('commit');
   } catch (e) {
