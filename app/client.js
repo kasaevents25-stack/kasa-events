@@ -1,5 +1,5 @@
 import { h, fill, icon, api, ApiError, ERR, dialog, toast, mmss, parseTime, player, readPhoto } from './ui.js';
-import { FONTS, defaults, photoBox, photoId, photoRect, exportPng, loadImage, W } from './render.js';
+import { FONTS, sample, defaults, photoBox, photoId, photoRect, exportPng, loadImage, W } from './render.js';
 import { COUPLE, TWO, TYPES, joinNames, toInitials, formatDate } from './names.js';
 import { createStage, thumb } from './stage.js';
 
@@ -43,6 +43,7 @@ addEventListener('pageshow', (e) => { if (e.persisted) reload(); });
 async function reload(msg) { S = await call('ev/get'); adopt(); render(); if (msg) toast(msg); }
 const filled = () => !!(S.event.name1 && S.event.date);
 function adopt() {
+  sample.url = [...COUPLE, 'other'].includes(S.event.type) ? sample.couple : null;
   state = { step: 'song', song: null, design: null, ...S.event.state }; past = []; dirty = false;
   if (state.design && !tpl() && !locked()) state.design = null;
   step = locked() ? 'done' : !filled() ? 'details' : state.step === 'edit' && !state.design ? 'design' : state.step;
@@ -99,7 +100,7 @@ function detailsStep() {
     try {
       await flush();
       const r = await call('ev/details', { body: { rev: S.event.rev, ...n } });
-      S.event = r.event; state = { ...state, design: S.event.state.design ?? state.design }; past = [];
+      S.event = r.event; sample.url = [...COUPLE, 'other'].includes(r.event.type) ? sample.couple : null; state = { ...state, design: S.event.state.design ?? state.design }; past = [];
       if (r.kept.length) toast(`את ${r.kept.length > 1 ? 'השמות והתאריך' : r.kept[0] === 'names' ? 'השמות' : 'התאריך'} בעיצוב שיניתם קודם ידנית, ולכן הם נשארו. אפשר לעדכן אותם בשלב העיצוב.`);
       paintSave('נשמר', 'ok');
       return true;
@@ -163,7 +164,7 @@ function designStep() {
       return h(`button.card${on ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(on), onclick: () => { if (!on) { state.design = defaults(t, S.event, state.design); past = []; changed(); paint(); } } }, h('span.pic', thumbs.get(t.id), on && h('span.dot.in', icon('check'))), h('span.cap', t.name));
     }));
   }
-  shell('03 / עיצוב', 'הסגנון שלכם', 'כך ייראו השמות והתאריך על הסרטונים', [tabs, grid], cta('התאמה אישית', open, true));
+  shell('03 / עיצוב', 'הסגנון שלכם', 'כך ייראו השמות והתאריך על הסרטונים', [tabs, grid, !photoId(state.design?.photo) && h('p.hint.under', 'התמונה בעיצובים היא להמחשה בלבד. אחרי הבחירה תוכלו להעלות תמונה שלכם.')], cta('התאמה אישית', open, true));
   paint();
 }
 

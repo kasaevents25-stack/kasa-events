@@ -65,6 +65,11 @@ async function init() {
       await c.query(V2);
       await c.query("insert into ks_settings values('schema','2') on conflict(key) do update set value='2'");
     }
+    if (ver < 3) {
+      // The owner's logo, unless one was already uploaded in the studio.
+      await c.query("update ks_settings set value=$1 where key='logo' and value->>'fileId' is null", [JSON.stringify(SETTINGS.logo)]);
+      await c.query("update ks_settings set value='3' where key='schema'");
+    }
     await c.query('commit');
   } catch (e) {
     await c.query('rollback').catch(() => {});
