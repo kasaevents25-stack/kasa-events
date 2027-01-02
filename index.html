@@ -1570,17 +1570,8 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
           
 
           <div class="gallery-slide is-active">
-            <div class="gallery-item" style="--thumb:url('https://res.cloudinary.com/dchc5d5lr/video/upload/so_2,w_80,c_scale,f_auto,q_auto/copy_D9711E05-C165-47B5-AA67-E71969F3CA79_py6dbr.jpg')">
-              <video class="gallery-video gallery-local-video" src="https://res.cloudinary.com/dchc5d5lr/video/upload/q_auto:good,f_auto,w_720/copy_D9711E05-C165-47B5-AA67-E71969F3CA79_py6dbr.mp4" poster="https://res.cloudinary.com/dchc5d5lr/video/upload/so_2,w_320,c_scale,f_auto,q_auto/copy_D9711E05-C165-47B5-AA67-E71969F3CA79_py6dbr.jpg" muted playsinline preload="none"></video>
-              <button class="gallery-item-click-catcher" type="button" data-lightbox-open aria-label="פתיחת הסרטון במסך מלא"></button>
-              <div class="video-badge">VIDEO</div>
-              <div class="gallery-overlay"><span>חתונה — אירוע</span></div>
-            </div>
-          </div>
-
-          <div class="gallery-slide">
-            <div class="gallery-item" style="--thumb:url('/videos/event-31-12-start.jpg')">
-              <video class="gallery-video gallery-local-video" src="/videos/event-31-12.mp4" poster="/videos/event-31-12-start.jpg" muted playsinline preload="none"></video>
+            <div class="gallery-item" style="--thumb:url('/videos/event-31-12-start.jpg?v=2')">
+              <video class="gallery-video gallery-local-video" src="/videos/event-31-12.mp4?v=2" poster="/videos/event-31-12-start.jpg?v=2" muted playsinline preload="none"></video>
               <button class="gallery-item-click-catcher" type="button" data-lightbox-open aria-label="פתיחת הסרטון במסך מלא"></button>
               <div class="video-badge">VIDEO</div>
               <div class="gallery-overlay"><span>אירוע — אווירת 360</span></div>
@@ -1620,6 +1611,15 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
               <button class="gallery-item-click-catcher" type="button" data-lightbox-open aria-label="פתיחת הסרטון במסך מלא"></button>
               <div class="video-badge">VIDEO</div>
               <div class="gallery-overlay"><span>חתונה — אירוע 360</span></div>
+            </div>
+          </div>
+
+          <div class="gallery-slide">
+            <div class="gallery-item" style="--thumb:url('https://res.cloudinary.com/dchc5d5lr/video/upload/so_2,w_80,c_scale,f_auto,q_auto/copy_D9711E05-C165-47B5-AA67-E71969F3CA79_py6dbr.jpg')">
+              <video class="gallery-video gallery-local-video" src="https://res.cloudinary.com/dchc5d5lr/video/upload/q_auto:good,f_auto,w_720/copy_D9711E05-C165-47B5-AA67-E71969F3CA79_py6dbr.mp4" poster="https://res.cloudinary.com/dchc5d5lr/video/upload/so_2,w_320,c_scale,f_auto,q_auto/copy_D9711E05-C165-47B5-AA67-E71969F3CA79_py6dbr.jpg" muted playsinline preload="none"></video>
+              <button class="gallery-item-click-catcher" type="button" data-lightbox-open aria-label="פתיחת הסרטון במסך מלא"></button>
+              <div class="video-badge">VIDEO</div>
+              <div class="gallery-overlay"><span>חתונה — אירוע</span></div>
             </div>
           </div>
 
@@ -2461,8 +2461,8 @@ html.a11y-contrast .pkg-video-btn svg,html.a11y-contrast .pkg-video-btn rect{fil
     },
     // stored in the site itself (videos/ folder), not on Cloudinary
     'אירוע — אווירת 360': {
-      video:  '/videos/event-31-12.mp4',
-      poster: '/videos/event-31-12-start.jpg'
+      video:  '/videos/event-31-12.mp4?v=2',
+      poster: '/videos/event-31-12-start.jpg?v=2'
     },
     'אירוע — עמדה ורחבה': {
       video:  '/videos/event-booth-party.mp4',
