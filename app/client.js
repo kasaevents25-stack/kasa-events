@@ -1,6 +1,6 @@
 import { h, fill, icon, api, ApiError, ERR, dialog, toast, mmss, parseTime, player, readPhoto } from './ui.js';
 import { FONTS, defaults, photoBox, photoId, photoRect, exportPng, loadImage, W } from './render.js';
-import { COUPLE, TYPES, joinNames, toInitials, formatDate } from './names.js';
+import { COUPLE, TWO, TYPES, joinNames, toInitials, formatDate } from './names.js';
 import { createStage, thumb } from './stage.js';
 
 const root = document.getElementById('app');
@@ -70,7 +70,7 @@ async function tryGo(id) {
 const cta = (label, fn, arrow) => h('button.btn.gold', { type: 'button', onclick: fn }, label, arrow && icon('next'));
 
 /* ---------- step 1: details of the event ---------- */
-const NAME_LABEL = { bar: 'שם חתן בר המצווה', bat: 'שם כלת בת המצווה', brit: 'השם שיופיע בעיצוב', birthday: 'שם חוגג או חוגגת יום ההולדת', business: 'שם החברה או האירוע', other: 'השם שיופיע בעיצוב' };
+const NAME_LABEL = { bar: 'שם חתן בר המצווה', bat: 'שם כלת בת המצווה', brit: 'השם שיופיע בעיצוב', birthday: 'שם חוגג או חוגגת יום ההולדת', business: 'שם החברה או האירוע' };
 let leaveDetails = null;
 function detailsStep() {
   const e = S.event, first = !filled(), v = { type: e.type || '', name1: e.name1, name2: e.name2, date: e.date || '' };
@@ -78,18 +78,20 @@ function detailsStep() {
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const date = h('input', { type: 'date', dir: 'ltr', id: 'd-date', value: v.date, required: true, oninput: (x) => { v.date = x.target.value; blank(); } });
   const blank = () => date.classList.toggle('blank', !date.value);
-  const field = (k, label) => h('label.field', h('span', label), h('input', { type: 'text', dir: 'auto', id: `d-${k}`, maxlength: COUPLE.includes(v.type) ? 38 : 60, value: v[k], autocomplete: 'off', oninput: (x) => { v[k] = x.target.value; } }));
+  const field = (k, label) => h('label.field', h('span', label), h('input', { type: 'text', dir: 'auto', id: `d-${k}`, maxlength: TWO.includes(v.type) ? 38 : 60, value: v[k], autocomplete: 'off', oninput: (x) => { v[k] = x.target.value; } }));
+  const when = h('div.names', h('label.field', h('span', 'תאריך האירוע'), h('span.datebox', date, h('span.ph', { 'aria-hidden': 'true' }, 'בחירת תאריך'))), h('p.hint', 'התאריך משמש כאן רק לעיצוב. הוא לא קובע הזמנה ולא משנה הזמנה קיימת.'));
   const paint = () => {
-    types.replaceChildren(h('legend', 'סוג האירוע'), ...Object.entries(TYPES).map(([id, n]) => h('button.chip', { type: 'button', 'aria-pressed': String(v.type === id), onclick: () => { v.type = id; paint(); } }, n)));
-    fill(names, v.type && (COUPLE.includes(v.type) ? [field('name1', 'שם ראשון'), field('name2', 'שם שני')] : field('name1', NAME_LABEL[v.type])), v.type && h('p.hint', 'כתבו בעברית או באנגלית, בדיוק כמו שתרצו לראות בסרטונים.'));
+    types.replaceChildren(h('legend', 'איזה אירוע חוגגים?'), ...Object.entries(TYPES).map(([id, n]) => h('button.chip', { type: 'button', 'aria-pressed': String(v.type === id), onclick: () => { v.type = id; paint(); } }, n)));
+    when.hidden = !v.type;
+    fill(names, v.type && (TWO.includes(v.type) ? [field('name1', 'שם ראשון'), field('name2', COUPLE.includes(v.type) ? 'שם שני' : 'שם שני (לא חובה)')] : field('name1', NAME_LABEL[v.type])), v.type && h('p.hint', 'כתבו בעברית או באנגלית, בדיוק כמו שתרצו לראות בסרטונים.'));
   };
   const bad = (m, el) => { toast(m, true); el?.focus(); return false; };
   const btn = cta(first ? 'המשך לבחירת שיר' : 'שמירת הפרטים', () => leaveDetails().then((ok) => ok && go(first ? 'song' : state.step)), true);
   leaveDetails = async () => {
-    const two = COUPLE.includes(v.type), n = { type: v.type, name1: v.name1.trim(), name2: two ? v.name2.trim() : '', date: v.date };
+    const two = TWO.includes(v.type), n = { type: v.type, name1: v.name1.trim(), name2: two ? v.name2.trim() : '', date: v.date };
     if (!n.type) return bad('בחרו את סוג האירוע.');
     if (!n.name1) return bad(two ? 'כתבו את השם הראשון.' : 'כתבו את השם שיופיע בעיצוב.', document.getElementById('d-name1'));
-    if (two && !n.name2) return bad('כתבו את השם השני.', document.getElementById('d-name2'));
+    if (COUPLE.includes(n.type) && !n.name2) return bad('כתבו את השם השני.', document.getElementById('d-name2'));
     if (!n.date) return bad('בחרו את תאריך האירוע.', date);
     if (n.date !== e.date && n.date < today) return bad('התאריך שבחרתם כבר עבר. בדקו את היום, החודש והשנה.', date);
     if (!first && ['type', 'name1', 'name2', 'date'].every((k) => n[k] === (e[k] || ''))) return true;
@@ -103,7 +105,7 @@ function detailsStep() {
       return true;
     } catch (x) { if (x.code === 'stale') await reload(x.message); else if (x.code === 'locked') await reload(x.message); else toast(x.message, true); return false; } finally { btn.disabled = false; }
   };
-  shell('01 / פרטים', 'קצת על האירוע שלכם', 'השמות והתאריך יופיעו בעיצוב של הסרטונים', h('div.details', types, names, h('label.field', h('span', 'תאריך האירוע'), h('span.datebox', date, h('span.ph', { 'aria-hidden': 'true' }, 'בחירת תאריך'))), h('p.hint', 'התאריך משמש כאן רק לעיצוב. הוא לא קובע הזמנה ולא משנה הזמנה קיימת.')), btn);
+  shell('01 / פרטים', 'קצת על האירוע שלכם', 'השמות והתאריך יופיעו בעיצוב של הסרטונים', h('div.details', types, names, when), btn);
   paint(); blank();
 }
 

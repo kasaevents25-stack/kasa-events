@@ -4,7 +4,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import * as db from './_lib/db.js';
 import * as files from './_lib/files.js';
-import { COUPLE, TYPES, syncText } from '../app/names.js';
+import { COUPLE, TWO, TYPES, syncText } from '../app/names.js';
 
 const { q, one, tx, settings, setSetting } = db;
 const MAX_BODY = 4.2 * 1024 * 1024;
@@ -144,10 +144,10 @@ async function addImage(buf, { eventId = null, kind, dir, types }) {
 
 /* ---------- event details ---------- */
 function detailFields(b) {
-  const type = str(b.type, 20), two = COUPLE.includes(type), line = (x, n) => str(x, n).replace(/\s+/g, ' ');
+  const type = str(b.type, 20), two = TWO.includes(type), line = (x, n) => str(x, n).replace(/\s+/g, ' ');
   need(Object.hasOwn(TYPES, type), 400, 'bad_type');
   const name1 = line(b.name1, two ? 38 : 60), name2 = two ? line(b.name2, 38) : '', date = str(b.date, 10);
-  need(name1 && (name2 || !two), 400, 'name_missing');
+  need(name1 && (name2 || !COUPLE.includes(type)), 400, 'name_missing');
   need(/^20\d\d-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date).toISOString().startsWith(date), 400, 'bad_date');
   return { name1, name2, date, type };
 }

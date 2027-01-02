@@ -1,6 +1,6 @@
 import { h, fill, icon, api, ApiError, dialog, toast, mmss, player, readPhoto } from './ui.js';
 import { FONTS, defaults, exportPng } from './render.js';
-import { COUPLE, TYPES, joinNames, formatDate } from './names.js';
+import { TWO, TYPES, joinNames, formatDate } from './names.js';
 import { createStage, thumb } from './stage.js';
 
 const root = document.getElementById('app');
@@ -55,11 +55,11 @@ async function create() {
 }
 function eventForm(e, onSave) {
   const v = { type: e.type || '', name1: e.name1, name2: e.name2 }, names = h('div.formgrid.wide');
-  const paint = () => { const two = COUPLE.includes(v.type), f = (k, l) => h('label.field', l, h('input', { type: 'text', dir: 'auto', maxlength: two ? 38 : 60, value: v[k], oninput: (x) => { v[k] = x.target.value; } })); fill(names, f('name1', two ? 'שם ראשון' : 'השם שיופיע בעיצוב'), two && f('name2', 'שם שני')); };
+  const paint = () => { const two = TWO.includes(v.type), f = (k, l) => h('label.field', l, h('input', { type: 'text', dir: 'auto', maxlength: two ? 38 : 60, value: v[k], oninput: (x) => { v[k] = x.target.value; } })); fill(names, f('name1', two ? 'שם ראשון' : 'השם שיופיע בעיצוב'), two && f('name2', 'שם שני')); };
   const type = h('select', { onchange: (x) => { v.type = x.target.value; paint(); } }, h('option', { value: '', disabled: true, selected: !v.type }, 'בחירה'), Object.entries(TYPES).map(([k, n]) => h('option', { value: k, selected: k === v.type }, n)));
   const date = h('input', { type: 'date', dir: 'ltr', value: e.date || '' }), phone = h('input', { type: 'tel', dir: 'ltr', maxlength: 20, value: e.phone || '' }), notes = h('textarea', { rows: 3, maxlength: 1000, value: e.notes || '' });
   paint();
-  return h('form', { onsubmit: guard(async (x) => { x.preventDefault(); await onSave({ ...v, name2: COUPLE.includes(v.type) ? v.name2 : '', date: date.value, phone: phone.value, notes: notes.value }); }) },
+  return h('form', { onsubmit: guard(async (x) => { x.preventDefault(); await onSave({ ...v, name2: TWO.includes(v.type) ? v.name2 : '', date: date.value, phone: phone.value, notes: notes.value }); }) },
     h('div.formgrid', h('label.field', 'סוג האירוע', type), h('label.field', 'תאריך האירוע', date), names, h('label.field.wide', 'הערות פנימיות (הלקוח לא רואה)', notes), h('label.field', 'טלפון הלקוח, לרישום שלכם (לא חובה)', phone)),
     h('div.acts', h('button.btn.gold', { type: 'submit' }, 'שמירה')));
 }

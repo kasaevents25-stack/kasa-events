@@ -24,6 +24,7 @@ ok('new event waits for details', (await list(A.id)).status === 'awaiting_detail
 ok('nothing is saved before the details', (await call('ev/save', { key: A.token, body: { rev: 0, state: {} } })).j.error === 'details_missing');
 ok('owner keeps a note before the details', (await call('own/eventUpdate', { owner: 1, body: { id: A.id, notes: 'סוד פנימי', phone: '' } })).s === 200 && (await list(A.id)).status === 'awaiting_details');
 ok('bad date, type and missing second name refused', (await fill(A.token, 0, { date: '2027-02-31' })).s === 400 && (await fill(A.token, 0, { type: 'constructor' })).s === 400 && (await fill(A.token, 0, { name2: ' ' })).s === 400);
+const X = await mk(); ok('other event: second name optional, kept when given', (await fill(X.token, 0, { type: 'other', name2: '' })).s === 200 && (await fill(X.token, 1, { type: 'other' })).j.event.name2 === 'דן'); await call('own/eventDelete', { owner: 1, body: { id: X.id } });
 ok('details need a valid link', (await fill('B'.repeat(32), 0)).s === 404);
 ok('details saved', (await fill(A.token, 0)).s === 200 && (await fill(C.token, 0, { type: 'business', name1: '<img src=x onerror=alert(1)>', name2: 'x' })).j.event.name2 === '');
 ok('list shows the customer name and date', (await list(A.id)).name1 === 'נועה' && (await list(A.id)).date === '2027-05-01' && (await list(A.id)).status === 'in_progress');

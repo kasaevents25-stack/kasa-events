@@ -1,6 +1,7 @@
 // Event details -> text on the design. Shared by the browser and the server.
 const HEB = /[\u0590-\u05ff]/;
-export const COUPLE = ['wedding', 'henna'];
+export const COUPLE = ['wedding', 'henna']; // two names, both required
+export const TWO = [...COUPLE, 'other']; // two name fields; for "other" the second may stay empty
 export const TYPES = { wedding: 'חתונה', henna: 'חינה', bar: 'בר מצווה', bat: 'בת מצווה', brit: 'ברית / בריתה', birthday: 'יום הולדת', business: 'אירוע חברה', other: 'אחר' };
 export function joinNames(a, b) { return !b ? a : HEB.test(a + b) ? `${a} ו${b}` : `${a} & ${b}`; }
 const first = (s) => [...s.trim()][0]?.toUpperCase() || '';

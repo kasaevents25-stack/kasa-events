@@ -40,7 +40,7 @@ h2{font-size:1rem;margin:22px 0 4px}
 .foot{position:fixed;inset-inline:0;bottom:0;z-index:5;background:var(--black);border-top:1px solid var(--line);padding:12px 20px calc(12px + env(safe-area-inset-bottom))}
 .foot-in{max-width:500px;margin-inline:auto;display:flex;gap:10px}
 /* details */
-.details{display:grid;gap:20px}.names{display:grid;gap:14px}.names:empty{display:none}.types .chip{padding-inline:14px}
+.details{display:grid;gap:20px}.names{display:grid;gap:14px}.names:empty,.names[hidden]{display:none}.types .chip{padding-inline:14px}
 .datebox{position:relative;display:block}.datebox input{display:block;-webkit-appearance:none;appearance:none;text-align:right;min-width:0}
 .datebox input::-webkit-date-and-time-value{text-align:right}.datebox input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;opacity:0;cursor:pointer}
 .datebox .ph{position:absolute;inset-block:0;inset-inline-start:15px;display:none;align-items:center;color:#8a8375;font-size:16px;pointer-events:none}
