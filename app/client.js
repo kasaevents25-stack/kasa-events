@@ -1,6 +1,6 @@
 import { h, fill, icon, api, ApiError, ERR, dialog, toast, mmss, parseTime, player, readPhoto } from './ui.js';
 import { FONTS, sample, defaults, photoBox, photoId, photoRect, exportPng, loadImage, W } from './render.js';
-import { COUPLE, TWO, TYPES, joinNames, toInitials, formatDate } from './names.js';
+import { COUPLE, TWO, TYPES, autoText, joinNames, langOf, toInitials, formatDate, wording } from './names.js';
 import { createStage, thumb } from './stage.js';
 
 const root = document.getElementById('app');
@@ -44,7 +44,7 @@ async function reload(msg) { S = await call('ev/get'); adopt(); render(); if (ms
 const filled = () => !!(S.event.name1 && S.event.date);
 function adopt() {
   sample.url = [...COUPLE, 'other'].includes(S.event.type) ? sample.couple : null;
-  state = { step: 'song', song: null, design: null, ...S.event.state }; past = []; dirty = false;
+  state = { step: 'song', song: null, design: null, lang: null, words: {}, ...S.event.state }; past = []; dirty = false;
   if (state.design && !tpl() && !locked()) state.design = null;
   step = locked() ? 'done' : !filled() ? 'details' : state.step === 'edit' && !state.design ? 'design' : state.step;
 }
@@ -100,8 +100,9 @@ function detailsStep() {
     try {
       await flush();
       const r = await call('ev/details', { body: { rev: S.event.rev, ...n } });
-      S.event = r.event; sample.url = [...COUPLE, 'other'].includes(r.event.type) ? sample.couple : null; state = { ...state, design: S.event.state.design ?? state.design }; past = [];
-      if (r.kept.length) toast(`את ${r.kept.length > 1 ? 'השמות והתאריך' : r.kept[0] === 'names' ? 'השמות' : 'התאריך'} בעיצוב שיניתם קודם ידנית, ולכן הם נשארו. אפשר לעדכן אותם בשלב העיצוב.`);
+      S.event = r.event; sample.url = [...COUPLE, 'other'].includes(r.event.type) ? sample.couple : null; state = { ...state, design: S.event.state.design ?? state.design, words: S.event.state.words || {} }; past = [];
+      if (r.kept.includes('names') && state.lang && state.lang !== langOf(S.event)) toast(`הפרטים נשמרו. בעיצוב מופיעים השמות ${state.lang === 'en' ? 'באנגלית' : 'בעברית'}, אז כדאי לעדכן גם אותם.`);
+      else if (r.kept.length) toast(`את ${r.kept.length > 1 ? 'השמות והתאריך' : r.kept[0] === 'names' ? 'השמות' : 'התאריך'} בעיצוב שיניתם קודם ידנית, ולכן הם נשארו. אפשר לעדכן אותם בשלב העיצוב.`);
       paintSave('נשמר', 'ok');
       return true;
     } catch (x) { if (x.code === 'stale') await reload(x.message); else if (x.code === 'locked') await reload(x.message); else toast(x.message, true); return false; } finally { btn.disabled = false; }
@@ -151,20 +152,61 @@ function songStep() {
 }
 function songOk() { const s = state.song; return !!s && (s.mode === 'surprise' || (s.mode === 'list' && S.songs.some((x) => x.id === s.songId)) || (s.mode === 'other' && !!(s.title?.trim() || /^https?:\/\/\S+\.\S+/i.test(s.link || '')))); }
 
+/* ---------- language of the names on the design ---------- */
+const LANG = { he: 'עברית', en: 'English' };
+const lang = () => state.lang || langOf(S.event);
+/** A design for this template, with the names in the chosen language. */
+function fresh(t, keep) { const d = defaults(t, S.event, keep); if (!keep) Object.assign(d.text, wording(S.event, state)); return d; }
+function askNames(to) {
+  return new Promise((done) => {
+    const two = TWO.includes(S.event.type), en = to === 'en', err = h('p.err', { role: 'alert' });
+    const inp = (label) => h('input', { type: 'text', dir: en ? 'ltr' : 'rtl', lang: to, maxlength: two ? 38 : 60, autocomplete: 'off', autocapitalize: 'words', 'aria-label': label });
+    const a = inp(two ? 'שם ראשון' : 'השם'), b = two && inp('שם שני'), L = en ? 'באנגלית' : 'בעברית';
+    const end = (v) => { d.close(); d.remove(); done(v); };
+    const ok = (s) => (en ? /[a-z]/i.test(s) && !/[\u0590-\u05ff]/.test(s) : /[\u05d0-\u05ea]/.test(s));
+    const go = (e) => {
+      e.preventDefault();
+      const n1 = a.value.trim(), n2 = b ? b.value.trim() : '', need2 = b && S.event.name2;
+      const bad = !ok(n1) ? a : (need2 || n2) && !ok(n2) ? b : null;
+      if (bad) { err.textContent = `כתבו את השם ${L}.`; return bad.focus(); }
+      const w = autoText({ name1: n1, name2: n2, type: S.event.type }); end({ names: w.names, initials: w.initials });
+    };
+    const d = h('dialog.dlg', { 'aria-label': `השמות ${L}` }, h('form', { onsubmit: go }, h('h2', `איך כותבים את ${two && S.event.name2 ? 'השמות' : 'השם'} ${L}?`), h('p.hint', 'כתבו בדיוק כמו שתרצו לראות בעיצוב.'),
+      h('div.names', h('label.field', h('span', h('bdi', S.event.name1)), a), b && h('label.field', h('span', h('bdi', S.event.name2 || 'שם שני (לא חובה)')), b)), err,
+      h('div.row', h('button.btn.gold', { type: 'submit' }, 'הצגה בעיצובים'), h('button.btn.ghost', { type: 'button', onclick: () => end(null) }, 'ביטול'))));
+    d.addEventListener('cancel', () => { d.remove(); done(null); });
+    document.body.append(d); d.showModal(); a.focus();
+  });
+}
+async function setLang(to) {
+  const from = lang(); if (to === from) return false;
+  let w = state.words?.[to] || (to === langOf(S.event) ? wording(S.event, { lang: to }) : null);
+  if (!w) { w = await askNames(to); if (!w) return false; }
+  // Wording edited by hand is remembered, so switching back and forth loses nothing.
+  const cur = state.design ? { names: state.design.text.names, initials: state.design.text.initials } : wording(S.event, state);
+  state.words = { ...state.words, [from]: cur, [to]: w }; state.lang = to; past = [];
+  if (state.design) state.design = { ...state.design, text: { ...state.design.text, ...w } };
+  changed();
+  if (to === 'en' && /[\u0590-\u05ff]/.test(state.design?.text.caption || '')) toast('השמות הוחלפו לאנגלית. הכיתוב הקצר נשאר בעברית, ואפשר לשנות אותו בכיתוב.');
+  return true;
+}
+const langBar = (after) => h('div.lang', { role: 'group', 'aria-label': 'שפת השמות בעיצוב' }, h('span', 'שפת השמות'), h('div.seg', Object.entries(LANG).map(([l, n]) => h('button', { type: 'button', lang: l, 'aria-pressed': String(lang() === l), onclick: async () => { if (await setLang(l)) after(); } }, n))));
+
 /* ---------- step 3: choosing a design ---------- */
 function designStep() {
   const grid = h('div.grid'), tabs = h('div.tabs', { role: 'group', 'aria-label': 'סינון עיצובים' });
-  const thumbs = new Map();
+  const thumbs = new Map(), langs = h('div');
   const open = () => { if (!state.design) return toast('בחרו עיצוב כדי להמשיך.'); go('edit'); };
   function paint() {
+    langs.replaceChildren(langBar(() => { thumbs.clear(); paint(); }));
     tabs.replaceChildren(...[['all', 'הכל'], ['photo', 'עם תמונה'], ['frame', 'מסגרות']].map(([id, n]) => h('button', { type: 'button', 'aria-pressed': String(filter === id), onclick: () => { filter = id; paint(); } }, n)));
     grid.replaceChildren(...S.templates.filter((t) => filter === 'all' || (filter === 'photo' ? !!t.photo : !t.photo)).map((t) => {
       const on = state.design?.templateId === t.id;
-      if (!thumbs.has(t.id)) thumbs.set(t.id, thumb(t, defaults(t, S.event, state.design && { ...state.design, font: t.font, palette: t.palette }), S.logo, url));
-      return h(`button.card${on ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(on), onclick: () => { if (!on) { state.design = defaults(t, S.event, state.design); past = []; changed(); paint(); } } }, h('span.pic', thumbs.get(t.id), on && h('span.dot.in', icon('check'))), h('span.cap', t.name));
+      if (!thumbs.has(t.id)) thumbs.set(t.id, thumb(t, fresh(t, state.design && { ...state.design, font: t.font, palette: t.palette }), S.logo, url));
+      return h(`button.card${on ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(on), onclick: () => { if (!on) { state.design = fresh(t, state.design); past = []; changed(); paint(); } } }, h('span.pic', thumbs.get(t.id), on && h('span.dot.in', icon('check'))), h('span.cap', t.name));
     }));
   }
-  shell('03 / עיצוב', 'הסגנון שלכם', 'כך ייראו השמות והתאריך על הסרטונים', [tabs, grid, !photoId(state.design?.photo) && h('p.hint.under', 'התמונה בעיצובים היא להמחשה בלבד. אחרי הבחירה תוכלו להעלות תמונה שלכם.')], cta('התאמה אישית', open, true));
+  shell('03 / עיצוב', 'הסגנון שלכם', 'כך ייראו השמות והתאריך על הסרטונים', [langs, tabs, grid, !photoId(state.design?.photo) && h('p.hint.under', 'התמונה בעיצובים היא להמחשה בלבד. אחרי הבחירה תוכלו להעלות תמונה שלכם.')], cta('התאמה אישית', open, true));
   paint();
 }
 
@@ -176,7 +218,7 @@ function editStep() {
   const stage = createStage({ demo: url(S.demo), logo: S.logo, url });
   const controls = h('div.controls'), tabs = h('div.tabs', { role: 'group', 'aria-label': 'מה לערוך' });
   const undo = h('button.tool', { type: 'button', onclick: () => { if (past.length) { state.design = past.pop(); lastKey = ''; after(); paint(); } } }, icon('undo'), 'ביטול');
-  const reset = h('button.tool', { type: 'button', onclick: async () => { if (await dialog('לאפס את העיצוב?', 'השמות, הצבע, הגופן ומיקום התמונה יחזרו למצב ההתחלתי. התמונה שהעליתם תישאר.', [['לאפס', true, '.gold'], ['ביטול', false]])) { record('reset'); const p = state.design.photo; state.design = defaults(t, S.event); state.design.photo = p && { ...p, x: 0, y: 0, s: 1 }; after(); paint(); } } }, 'איפוס');
+  const reset = h('button.tool', { type: 'button', onclick: async () => { if (await dialog('לאפס את העיצוב?', 'השמות, הצבע, הגופן ומיקום התמונה יחזרו למצב ההתחלתי. התמונה שהעליתם תישאר.', [['לאפס', true, '.gold'], ['ביטול', false]])) { record('reset'); const p = state.design.photo; state.design = fresh(t); state.design.photo = p && { ...p, x: 0, y: 0, s: 1 }; after(); paint(); } } }, 'איפוס');
   const after = () => { changed(); stage.update(t, state.design); undo.disabled = !past.length; };
   const edit = (k, fn) => { record(k); fn(state.design); after(); };
 
@@ -184,6 +226,7 @@ function editStep() {
     const d = state.design, roles = new Set((t.arrangements.find((a) => a.id === d.arrangement) || t.arrangements[0]).items.map((i) => i.role));
     const f = (k, label, max, extra) => h('label.field', h('span', label), h('input', { type: 'text', dir: 'auto', maxlength: max, value: d.text[k], autocomplete: 'off', oninput: (e) => edit(`t-${k}`, (x) => { const auto = k === 'names' && x.text.initials === toInitials(x.text.names); x.text[k] = e.target.value; if (auto) x.text.initials = toInitials(e.target.value); }), ...extra }));
     return [
+      langBar(() => { stage.update(t, state.design); paint(); }),
       roles.has('initials') ? f('initials', 'ראשי תיבות', 12) : f('names', 'שמות', 80), f('date', 'תאריך', 40), f('caption', 'כיתוב קצר (לא חובה)', 90, { placeholder: 'למשל: מתחתנים' }),
       t.arrangements.length > 1 && h('fieldset.opts', h('legend', 'סידור'), t.arrangements.map((a) => h('button.chip', { type: 'button', 'aria-pressed': String(a.id === d.arrangement), onclick: () => { edit('arr', (x) => { x.arrangement = a.id; }); paint(); } }, a.name))),
     ];

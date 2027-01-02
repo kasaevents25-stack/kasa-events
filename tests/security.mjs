@@ -37,7 +37,10 @@ ok('correction updates the design', tx.names === 'נועה וגיל' && tx.initi
 await call('ev/save', { key: A.token, body: { rev: 3, state: { design: des({ ...tx, names: 'Noa & Gil' }) } } });
 u = (await fill(A.token, 4, { name1: 'נועם', name2: 'גיל', date: '2027-06-02' })).j; ok('hand-written names are kept', u.event.state.design.text.names === 'Noa & Gil' && u.kept[0] === 'names');
 await call('ev/save', { key: A.token, body: { rev: 5, state: {} } });
-const R = { [A.id]: 6, [C.id]: 1 };
+await call('ev/save', { key: A.token, body: { rev: 6, state: { lang: 'en', words: { en: { names: 'Noam & Gil', initials: 'N & G', x: 1 }, he: { names: 'נועם וגיל', initials: 'נ & ג' }, fr: { names: 'x' } } } } });
+u = (await fill(A.token, 7, { name1: 'נועה', name2: 'גיל', date: '2027-06-02' })).j.event.state;
+ok('only known languages kept; a correction refreshes its own language', u.lang === 'en' && JSON.stringify(u.words) === JSON.stringify({ en: { names: 'Noam & Gil', initials: 'N & G' } }));
+const R = { [A.id]: 8, [C.id]: 1 };
 ok('wrong key refused', (await call('ev/get', { key: 'A'.repeat(32) })).s === 404);
 ok('event id is not a key', (await call('ev/get', { key: A.id })).s === 404);
 const a = (await call('ev/get', { key: A.token })).j;
@@ -69,7 +72,7 @@ await call('ev/submit&rev=4', { key: C.token, raw: png(1080, 1920) }); await cal
 ok('after final approval only the owner reopens', (await call('ev/reopen', { key: C.token, body: {} })).s === 409 && (await call('own/reopen', { owner: 1, body: { id: C.id } })).s === 200);
 await call('ev/save', { key: A.token, body: { rev: R[A.id], state: { design: { ...d } } } });
 ok('help request', (await call('ev/help', { key: A.token, body: {} })).j.status === 'awaiting_processing');
-ok('cannot approve while waiting', (await call('ev/submit&rev=7', { key: A.token, raw: png(1080, 1920) })).s === 409);
+ok('cannot approve while waiting', (await call('ev/submit&rev=9', { key: A.token, raw: png(1080, 1920) })).s === 409);
 ok('processed photo returns to customer', (await call(`own/processed&id=${A.id}`, { owner: 1, raw: png(300, 300) })).s === 200);
 const a2 = (await call('ev/get', { key: A.token })).j; ok('design uses the processed photo', a2.event.state.design.photo.useCut && a2.event.status === 'in_progress' && a2.event.clientNote === 'photo_ready');
 await call('own/link', { owner: 1, body: { id: A.id, revoke: true } });

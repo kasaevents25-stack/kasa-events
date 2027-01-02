@@ -4,7 +4,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import * as db from './_lib/db.js';
 import * as files from './_lib/files.js';
-import { COUPLE, TWO, TYPES, syncText } from '../app/names.js';
+import { COUPLE, TWO, TYPES, langOf, syncText } from '../app/names.js';
 
 const { q, one, tx, settings, setSetting } = db;
 const MAX_BODY = 4.2 * 1024 * 1024;
@@ -101,7 +101,8 @@ async function bundle(ev, scope) {
 async function cleanState(raw, ev, query = q) {
   need(raw && typeof raw === 'object', 400, 'bad_request');
   const s = raw.song || {}, d = raw.design || null;
-  const out = { step: ['song', 'design', 'edit', 'review'].includes(raw.step) ? raw.step : 'song', song: null, design: null };
+  const out = { step: ['song', 'design', 'edit', 'review'].includes(raw.step) ? raw.step : 'song', song: null, design: null, lang: ['he', 'en'].includes(raw.lang) ? raw.lang : null, words: {} };
+  for (const l of ['he', 'en']) { const w = raw.words?.[l], names = str(w?.names, 80); if (names) out.words[l] = { names, initials: str(w.initials, 12) }; }
   const start = Math.round(num(s.start, 0, 5999, 0));
   if (s.mode === 'list' && uuid(s.songId)) {
     const ok = await query("select 1 from ks_songs where id=$1 and active and title<>''", [s.songId]);
@@ -155,7 +156,9 @@ function detailFields(b) {
 async function setDetails(query, cur, v, status) {
   const before = { name1: cur.name1, name2: cur.name2, date: ymd(cur.event_date), type: cur.event_type }, d = cur.state?.design;
   const { text, kept } = d && before.name1 ? syncText(d.text, before, v) : { text: d?.text, kept: [] };
-  const state = d ? { ...cur.state, design: { ...d, text } } : cur.state;
+  const state = d ? { ...cur.state, design: { ...d, text } } : { ...cur.state };
+  // Corrected names replace the remembered wording in their own language; the other language stays as typed.
+  if (state.words && (v.name1 !== before.name1 || v.name2 !== before.name2)) { state.words = { ...state.words }; delete state.words[langOf(v)]; }
   const e = (await query('update ks_events set name1=$2,name2=$3,event_date=$4,event_type=$5,state=$6,status=$7,rev=rev+1,updated_at=now() where id=$1 returning *', [cur.id, v.name1, v.name2, v.date, v.type, JSON.stringify(state), status]))[0];
   return { event: eventView(e), kept };
 }

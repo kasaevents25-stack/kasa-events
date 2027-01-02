@@ -77,6 +77,8 @@ h2{font-size:1rem;margin:22px 0 4px}
 .card.on .pic{border-color:var(--gold)}.pic .dot{position:absolute;top:10px;inset-inline-start:10px}
 .thumb{width:100%;height:auto;opacity:0;transition:opacity .3s}.thumb[data-ready]{opacity:1}
 .cap{display:block;padding-top:6px;font-size:.92rem;color:var(--text)}
+.lang{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:.9rem;color:var(--muted);margin-bottom:6px}.seg{display:flex;border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden}.seg button{min-height:44px;min-width:84px;padding:0 14px;color:var(--text)}.seg button[aria-pressed=true]{background:var(--gold-dim);color:var(--gold-light);font-weight:500}
+.dlg .names{margin-top:14px}.err{color:var(--bad);font-size:.88rem;min-height:1.4em;margin-top:8px}.dlg .err+.row{margin-top:8px}
 .hint.under{margin-top:16px}
 /* preview */
 .frame{position:relative;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:var(--black-mid);margin-inline:auto}
